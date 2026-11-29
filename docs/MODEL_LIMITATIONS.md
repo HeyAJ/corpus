@@ -449,9 +449,10 @@ computed number. The important caveats:
   Wild-type MICs (EUCAST) are used; acquired resistance is not modelled, so an
   in-spectrum drug always works. Antivirals use a cell-culture EC50 in place of an MIC,
   which the source notes say can vary several-fold with the assay.
-- **Some things are too slow to watch.** HIV suppression and thyroxine's metabolic
-  effect take weeks in reality; they run on their real clocks here and are stated rather
-  than sped up.
+- **Some things are too slow to watch.** HIV suppression takes weeks in reality. It runs on
+  its real clock here, and that is stated rather than sped up. Thyroxine's effect on the
+  metabolic rate is not slow but ABSENT: nothing in the model reads the basal metabolic rate it
+  writes (section 22). An earlier version of this line called it slow.
 - **The environment is acute.** Altitude, FiO₂ and ambient temperature act at once;
   there is no acclimatisation beyond the kidney's slow bicarbonate compensation (no
   2,3-DPG shift, no rise in haematocrit over days, no heat acclimatisation).
@@ -998,19 +999,19 @@ rectus sheath and not on bone, by design. The intercostal spaces are schematic s
 direction; the aponeuroses and the rectus sheath are thin glass; the inguinal canal is empty; the
 platysma is schematic.
 
-**Pelvic floor.** The geometry is the same in both bodies. The pelvic organs hang lower than the
-pelvic bones (a quirk of the model), so the levator bowl hangs `BOWL_DROP` 0.093 below its rim and
-the perineal membrane is two wings leaving the midline open. The external urethral sphincter ring
-sits at the male membranous-urethra position and does not surround a female urethra. In a male body the pelvic floor overlaps the testes and penis by 1.9 mm (none in a female body).
+**Pelvic floor.** Since the audit round of 2026-11-27 the female body has its own pelvic floor
+(section 22). What follows describes the male one. The pelvic organs hang lower than the pelvic
+bones (a quirk of the model), so the levator bowl hangs `BOWL_DROP` 0.093 below its rim, and the
+perineal membrane is two wings that leave the midline open. The audit measured the male pelvic
+floor up to 8.7 mm inside the penis; this section used to say 1.9 mm.
 
 **Overlaps with organs that could not be removed.**
 
-- The iliacus overlaps the large intestine by 12.2 mm (17.3 mm in the first pass). The cause is not
-  the muscle: the stylised colon itself lies on the iliac bone, with its vertices about 2 mm from
-  the hip surface, so no muscle can lie between them. The skeleton's clearance check covered the
-  uterus, ovaries and bladder and not the colon.
-- The psoas minor overlaps the large intestine by 9.1 mm after its move, and the psoas major the
-  pancreas by 1.5 mm.
+- (Resolved in the audit round of 2026-11-27, section 22.) The iliacus used to overlap the large
+  intestine by 12.2 mm and the psoas minor by 9.1 mm, because the stylised colon lay on the iliac
+  bone. The colon has since been redrawn clear of it, and no muscle vertex now lies inside the
+  colon.
+- The psoas major overlaps the pancreas by 1.5 mm.
 - Smaller contacts remain: the rotatores 0.6 mm into the diaphragm, gluteus minimus 1.4 mm into the
   large intestine, adductor longus up to 4.4 mm into the testes (measured before a guide move and not
   re-measured), gluteus maximus 2.7 mm into the uterus (female), the sternothyroid and thyrohyoid
@@ -1036,3 +1037,83 @@ inhibitor, not doses.
 the muscle meshes. A thickened muscle can poke through until the table is extended; the
 containment test (worst margin from -1.4 mm to -12.0 mm across three bodies) is what catches it.
 The default silhouette is slightly fuller than before the muscles were added.
+
+## 22. Whole-project audit, round 1 (2026-11-27)
+
+These are the limits of the first round of fixes after a whole-project audit (ADR-057 to
+ADR-061), followed by what the audit found that is not yet fixed.
+
+**What the model does not simulate.** Each item below is something a drug, hormone or disease
+writes and nothing reads. The list lives in `src/data/notModelled.json` and is shown on each
+affected drug's page.
+- **Cholesterol and lipid synthesis.** There is no cholesterol or lipid pool, so atorvastatin
+  changes nothing the model shows.
+- **Uric acid production.** There is no uric acid pool, so allopurinol changes nothing either.
+- **The basal metabolic rate.** Thyroxine's effect on it is absent, not slow.
+- **Ketone production.** There is no ketone-body pool, so glucagon's ketogenic effect is absent.
+- **Protein breakdown.** There is no muscle protein store, so the glucocorticoid catabolic effect
+  is absent.
+- **Fat breakdown, red-cell production and bone breakdown.** These are declared, but nothing
+  writes or reads them.
+- **Renin release.** There is no renin–angiotensin system. A beta blocker does not lower renin,
+  and a bleed does not raise it.
+- **The kidney's erythropoietin drive.** Red cell mass does not respond to it.
+- **Histamine release and general vascular tone.** These are duplicate labels whose real effects
+  arrive through vascular resistance and permeability.
+
+Cough is a display index only: it lights the larynx and the airway lining, and no airway
+clearance is simulated.
+
+**Fluids.**
+- The kidney excretes no sodium.
+- A drug's water and salt mix into an extracellular pool of 0.2 × body mass, and there is no
+  intracellular water shift. So a litre of normal saline raises serum sodium by about 1.1 mEq/L
+  in an hour, where the Adrogué–Madias formula over total body water predicts about 0.3.
+- Hypertonic bicarbonate draws no water out of the cells.
+- Calcium is diluted by the same fraction as the other ions.
+- After a dextrose bolus, glucose undershoots to about 65 mg/dL at 60 minutes through the
+  existing insulin loop.
+
+**Clotting.**
+- One clotting-factor activity drives both the INR and the aPTT. So a low-molecular-weight
+  heparin raises the INR (enoxaparin 1.31 at its preset dose), which it does not do clinically,
+  and heparin raises it to 1.64.
+- Heparin given together with tranexamic acid reads a shorter aPTT than heparin alone, because
+  the two net on one effect.
+
+**The female pelvic floor.** It is a drawn placement on this model's own urethra, vagina and colon.
+- The anal canal ends 14 mm above the plane of the hiatus, so the puborectalis sling passes
+  behind it rather than around it.
+- The urethra beyond its first 11 mm is drawn as a straight line to the vaginal atlas's orifice.
+- The perineal membrane sits at y -0.272, above the vulval structures.
+
+**The colon.**
+- The caecum and the ascending colon were raised and brought forward to clear the iliac bone, so
+  the caecum sits higher above the iliac fossa than in a textbook drawing.
+- At the ileocaecal valve the terminal ileum overlaps the caecum by up to 7.4 mm. That is by
+  construction, because the ileum opens into it.
+- Two colon vertices lie 1.0 mm inside the duodenum at the start of the transverse colon.
+
+**Found by the geometry audit and not yet fixed (a second round of fixes is under way).**
+Depths are how far one shape's vertices lie inside another, measured in the male, female,
+28-week and 40-week bodies.
+- **Pregnancy.** The pregnant uterus pushes nothing aside. At 40 weeks it lies up to 49 mm
+  inside the diaphragm and 43 mm inside the small intestine, and the hip bones and the
+  abdominal-wall muscles lie up to 36 and 87 mm inside it.
+- **Thorax.** The heart lies 33 mm inside the left lung, which has no cardiac notch cut. The
+  trachea and the oesophagus reach 14 and 8 mm into the heart. In the female body the breasts
+  reach up to 25 mm into the chest wall.
+- **Upper abdomen.** The liver and the stomach overlap by up to 29 mm, the right adrenal lies
+  mostly inside the liver (12 mm), the pancreas and the left kidney overlap by 11 mm, and the
+  transverse colon lies 19 mm inside the stomach.
+- **Head.** The skull's solid shell reaches 10 mm into the brainstem, and the pharynx 6 mm into
+  the brain.
+- **Male pelvis.** The male pelvic floor reaches 8.7 mm into the penis.
+
+**Interface.**
+- On a 844 × 390 landscape phone, the Layers popover can open over the readouts and under the
+  disclaimer footer.
+- In an alarm state there, the column of condition tags can run behind the footer and off the
+  screen. On a 360 × 740 phone a tag can lie on the open sheet's title chip.
+- The infection panel's Inoculate button is 32 px tall.
+- One note renders at 10.9 px on the landscape phone.
