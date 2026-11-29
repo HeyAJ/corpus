@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SimSnapshot } from '../../bridge/types';
 import { organDef, warpPoint } from '../anatomy/layout';
+import { breastDrape } from '../anatomy/paths';
 
 /**
  * THE HORMONE-TRAFFIC OVERLAY.
@@ -405,8 +406,9 @@ export class HormoneTraffic {
       a.set('ovaryR', raw('ovaries', 0.04, 0, 0));
       a.set('ovaryL', raw('ovaries', -0.04, 0, 0));
       a.set('uterus', raw('uterus'));
-      a.set('breastR', raw('breasts', 0.055, 0, 0));
-      a.set('breastL', raw('breasts', -0.055, 0, 0));
+      // On the DRAPED breast (gx1): the breast now lies on the chest wall, so its local z 0 is inside the chest.
+      a.set('breastR', raw('breasts', 0.055, 0, breastDrape(0.055, 0)));
+      a.set('breastL', raw('breasts', -0.055, 0, breastDrape(-0.055, 0)));
     } else {
       a.set('testisR', raw('testes', 0.022, 0, 0));
       a.set('testisL', raw('testes', -0.022, 0, 0));

@@ -91,6 +91,23 @@ export const SOURCE_HEIGHT = 0.6;
 export const PUSH_FROM_WEEK = 6;
 export const PUSH_FULL_WEEK = 10;
 
+/**
+ * The ellipsoid the push is measured from: the uterine body extended DOWN, with the top (the
+ * fundus) and the width unchanged, until its bottom is `LOWEST_Y` above the os. WHY: once the body
+ * rises out of the pelvis it is joined to the cervix by the lower segment, which is not part of the
+ * body ellipsoid; the sigmoid colon and the lowest loops of the small bowel lie round that segment
+ * and were left inside it (20 mm at 28 and 40 weeks). Reaching down to the cervix's top clears them.
+ * `body` is in the same frame as the points; `lowestY` is the frame's y of the extended bottom.
+ */
+export function reachBody(body: UterusBody, lowestY: number): UterusBody {
+  const top = body.centre[1] + body.radii[1];
+  const bottom = Math.min(body.centre[1] - body.radii[1], lowestY);
+  return { centre: [body.centre[0], (top + bottom) / 2, body.centre[2]], radii: [body.radii[0], (top - bottom) / 2, body.radii[2]] };
+}
+
+/** Height above the external os to which the push's ellipsoid reaches down, metres: the top of the cervix. A DISPLAY choice. */
+export const REACH_LOWEST_Y = 0.02;
+
 /** How much of the push is applied at a week: 0 before the uterus is a gravid body, 1 once it is. */
 export function pushFraction(weeks: number): number {
   const c = Math.max(0, Math.min(1, (weeks - PUSH_FROM_WEEK) / (PUSH_FULL_WEEK - PUSH_FROM_WEEK)));

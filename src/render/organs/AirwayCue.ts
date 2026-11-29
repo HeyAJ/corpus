@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { SimSnapshot } from '../../bridge/types';
+import { organDef } from '../anatomy/layout';
+import { BRONCHUS_LEFT_END, BRONCHUS_RIGHT_END, TRACHEA_CENTRELINE, lungHilum } from '../anatomy/paths';
 
 /**
  * THE AIRWAY CUE — inhaled and nebulised routes made visible.
@@ -61,23 +63,19 @@ export class AirwayCue {
     // control points follow the trachea from src/data/organs.json and end at the lung
     // centres from the same file, so the stream lands where the lungs actually are.
     const MOUTH: [number, number, number] = [0, 0.386, 0.01];
-    const TRACHEA: [number, number, number][] = [
-      [0, 0.352, 0.0],
-      [0, 0.32, 0.002],
-      [0, 0.285, 0.004],
-      [0, 0.256, 0.004],
-    ];
-    const CARINA: [number, number, number] = [0, 0.246, 0.002];
-    const LEFT_HILUM: [number, number, number][] = [
-      [-0.03, 0.232, 0.0],
-      [-0.05, 0.216, 0.0],
-      [-0.066, 0.204, 0.0],
-    ];
-    const RIGHT_HILUM: [number, number, number][] = [
-      [0.03, 0.234, 0.0],
-      [0.052, 0.218, 0.0],
-      [0.07, 0.208, 0.0],
-    ];
+    // DERIVED, NOT TYPED IN (gx1, 2026-11-27). The trachea inclines back behind the aortic root and the
+    // hila moved, so the stream follows the same centreline the trachea shell does (paths.ts), ends the
+    // main bronchus where the shell's does, and lands on each lung's hilum in the body frame.
+    const TRACHEA: [number, number, number][] = TRACHEA_CENTRELINE.slice(0, -1).map((p) => [p[0], p[1], p[2]]);
+    const carinaPt = TRACHEA_CENTRELINE[TRACHEA_CENTRELINE.length - 1];
+    const CARINA: [number, number, number] = [carinaPt[0], carinaPt[1], carinaPt[2]];
+    const hilumOf = (id: 'lung_l' | 'lung_r', side: -1 | 1): [number, number, number] => {
+      const o = organDef(id).position;
+      const h = lungHilum(side);
+      return [o[0] + h[0], o[1] + h[1], o[2] + h[2]];
+    };
+    const LEFT_HILUM: [number, number, number][] = [[...BRONCHUS_LEFT_END], hilumOf('lung_l', -1)];
+    const RIGHT_HILUM: [number, number, number][] = [[...BRONCHUS_RIGHT_END], hilumOf('lung_r', 1)];
 
     const toV = (p: [number, number, number]) => new THREE.Vector3(p[0], p[1], p[2]);
     this.curves.push(

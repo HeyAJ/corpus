@@ -10,7 +10,7 @@ import { fetalFit, gravidBody, type FetalFit } from '../anatomy/models';
 import { activityColour, activityColourBelow } from './activityRamp';
 import { ALARM_HEX } from './alarmOrgans';
 import { amnioticSacRadii } from '../anatomy/atlas/uterus.parts';
-import { DISPLACED_ORGANS, pregnancyDisplacement, pushFraction, type UterusBody } from '../anatomy/pregnancyDisplacement';
+import { DISPLACED_ORGANS, REACH_LOWEST_Y, pregnancyDisplacement, pushFraction, reachBody, type UterusBody } from '../anatomy/pregnancyDisplacement';
 import { ANATOMY, atlasOf } from '../../data/anatomy';
 import { LAYER_LOOK, layerBuildNeeded, layerOrganInBody, layerOrganVisible, noLayers, type LayerFlags, type LayerId } from './layers';
 
@@ -645,7 +645,7 @@ export class OrganSet {
     if (week < 6 || this.body.sex !== 'female') return null;
     const { centre, radii } = gravidBody(week);
     const o = organPosition(organDefOf('uterus'));
-    return { centre: [o.x + centre[0], o.y + centre[1], o.z + centre[2]], radii };
+    return reachBody({ centre: [o.x + centre[0], o.y + centre[1], o.z + centre[2]], radii }, o.y + REACH_LOWEST_Y);
   }
 
   /**

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { giCentrelines, groupOffset } from './OrganSet';
 import { warpOffsetY } from '../anatomy/layout';
+import { OESOPHAGUS_PATH } from '../anatomy/paths';
 import type { SimSnapshot } from '../../bridge/types';
 
 /**
@@ -59,13 +60,19 @@ export class GiBolus {
     this.root.position.set(offset[0], offset[1], offset[2]);
     this.root.renderOrder = 32;
 
+    // THE OESOPHAGUS ROUTE IS THE SHELL'S, NOT organs.json's (gx1, 2026-11-27): the authored points ran 8 mm
+    // through the back of the heart, and the shell, its atlas and now the bolus all follow `OESOPHAGUS_PATH`
+    // in paths.ts, one source of truth. The mouth and stomach points still come from the data.
+    const pointsOf = (line: { segment: string; points: [number, number, number][] }): [number, number, number][] =>
+      line.segment === 'oesophagus' ? OESOPHAGUS_PATH.map((p) => [p[0], p[1], p[2]] as [number, number, number]) : line.points;
+
     for (const line of giCentrelines()) {
       // Colon points are authored unwarped; the group offset below already supplies the abdominal part of the warp.
       const lift = COLON_SEGMENTS.has(line.segment) ? (y: number): number => warpOffsetY(y) - offset[1] : (): number => 0;
       this.curves.set(
         line.segment,
         new THREE.CatmullRomCurve3(
-          line.points.map((p) => new THREE.Vector3(p[0], p[1] + lift(p[1]), p[2])),
+          pointsOf(line).map((p) => new THREE.Vector3(p[0], p[1] + lift(p[1]), p[2])),
           false,
           'catmullrom',
           0.35,
@@ -79,7 +86,7 @@ export class GiBolus {
     const oralPoints: THREE.Vector3[] = [];
     for (const seg of ['mouth', 'oesophagus', 'stomach']) {
       const line = giCentrelines().find((l) => l.segment === seg);
-      if (line) for (const p of line.points) oralPoints.push(new THREE.Vector3(...p));
+      if (line) for (const p of pointsOf(line)) oralPoints.push(new THREE.Vector3(...p));
     }
     if (oralPoints.length >= 2) {
       this.oralCurve = new THREE.CatmullRomCurve3(oralPoints, false, 'catmullrom', 0.35);
