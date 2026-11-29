@@ -85,6 +85,8 @@ export const DISPLAY_MARGIN_M = 0.004;
  * more; 2.4 puts the edge of the push about 1.4 uterus radii (15 cm at term) beyond the surface.
  */
 export const REACH = 2.4;
+/** Height over which the abdominal wall's pelvic attachments are released from rest, metres. A DISPLAY choice. */
+export const WALL_HOLD_M = 0.08;
 /** Where the rays start, as a fraction of the ellipsoid's vertical semi-axis below its centre. A DISPLAY choice; see `pregnancyDisplacement`. */
 export const SOURCE_HEIGHT = 0.6;
 /** The uterus leaves the true pelvis, and so starts to push, between these weeks. */
@@ -155,7 +157,9 @@ export function pregnancyDisplacement(weeks: number, body: UterusBody, kind: Dis
   const t = (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
   const rho = d / t;
   if (rho >= REACH) return;
-  const rho0 = 1 + DISPLAY_MARGIN_M / t;
+  // The wall lies ON the uterus (Gray's: the gravid uterus is in contact with the anterior abdominal
+  // wall); its margin is 0.5 mm so that its outer face stays inside the glass at the flanks.
+  const rho0 = 1 + (kind === 'wall' ? 0.0005 : DISPLAY_MARGIN_M) / t;
   const m = REACH / (REACH - rho0);
   const g = rho0 + (REACH - rho0) * Math.pow(rho / REACH, m);
   const move = fraction * (g - rho) * t;
@@ -165,7 +169,19 @@ export function pregnancyDisplacement(weeks: number, body: UterusBody, kind: Dis
     out[2] = 0.53 * move;
     return;
   }
-  out[0] = ux * move;
-  out[1] = uy * move;
-  out[2] = uz * move;
+  // The abdominal wall is anchored to the pubis and the iliac crests, which cannot move: its
+  // lowest part (rectus and obliques at their pelvic attachments) is held still and the wall is
+  // carried forward only as it rises above the bottom of the uterus. Without this the attachments
+  // were dragged 18 mm into the bladder and 9 mm outside the glass at 28 weeks.
+  const hold = kind === 'wall' ? smoothHold((y - (cy - ry)) / WALL_HOLD_M) : 1;
+  out[0] = ux * move * hold;
+  // The wall is never carried DOWN: below the source of the rays a falling push, ramped by the
+  // hold, would fold the wall (a negative Jacobian the unit test found at 28 weeks).
+  out[1] = (kind === 'wall' ? Math.max(uy, 0) : uy) * move * hold;
+  out[2] = uz * move * hold;
+}
+
+function smoothHold(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
 }
