@@ -165,7 +165,10 @@
 /* Colour is never the only signal (spec 10.6): each tier also carries a glyph. */
 .tagGlyph {
   font-size: 0.85em;
-  opacity: 0.85;
+  /* Full opacity. It was 0.85, which blended the glyph toward the pill and measured 3.9:1
+     (critical diamond and warning triangle, both under the 4.5:1 floor) while the word beside
+     it passed. The glyph is the non-colour half of the severity signal, so it is held to the
+     same ratio as text. */
 }
 
 /* --- dot-matrix occupancy bar (spec 8.5) -------------------------------- */

@@ -394,7 +394,10 @@
   border-radius: 8px;
   font-size: var(--text-lg);
   font-weight: 800;
-  color: rgba(0, 0, 0, 0.72);
+  /* Solid black, not 72 % black: on the pink catecholamine tile the translucent ink measured
+     4.34:1 (the letters E, N and D), and 72 % black can only be lighter than black. Black on
+     every accent tile is 4.9:1 or better, the lowest being violet. */
+  color: var(--ink-on-accent);
 }
 
 .rowText {

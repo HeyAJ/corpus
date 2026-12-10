@@ -320,12 +320,12 @@ function thyroid(): THREE.BufferGeometry {
     // (atlas/thyroid.parts.ts LOBE_X) moved with it. A drawing choice, not a measurement.
     ellipsoid([0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
     ellipsoid([-0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
-    // Isthmus, across the FRONT of the trachea. MOVED 5 MM FORWARD IN AUDIT ROUND 3 (hn): at z 0.006 its
+    // Isthmus, across the FRONT of the trachea. MOVED 4 MM FORWARD AND THINNED 0.7 MM IN AUDIT ROUND 3 (hn): at z 0.006 its
     // back face was 4.3 mm inside the tracheal wall at scene y 0.3186 (the trachea's front wall is at
     // z 0.0117 there: centreline z 0.0019 plus radius 0.0098). Gray's 42nd: the isthmus lies over the
     // second to fourth tracheal rings, ANTERIOR to them, so its back face now rests on the wall
     // (z 0.0125 after the smooth union's blend, a display choice; the 1.1 mm ring ridges stay clear).
-    capsule([-0.012, -0.008, 0.011], [0.012, -0.008, 0.011], 0.0045),
+    capsule([-0.012, -0.008, 0.0102], [0.012, -0.008, 0.0102], 0.0038),
   );
   return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.018], { cell: 0.0018 });
 }
@@ -333,13 +333,18 @@ function thyroid(): THREE.BufferGeometry {
 /* ----------------------------------------------------------------- thymus */
 
 function thymus(): THREE.BufferGeometry {
+  // AUDIT ROUND 3 (hn): the thymus was 5.6 mm inside the heart (and the heart 4.3 mm inside it). Gray's
+  // 42nd: it lies in the anterior mediastinum on the pericardium and in FRONT of the great vessels, so the
+  // lobes are carried 3 mm forward (the sternum's back face is about 7 mm further on), shortened from a
+  // 30 mm to a 26 mm half-length and raised (right 8.5 mm, left 4.5 mm above the organ's origin) so the
+  // lower tips clear the heart's top. Drawing choices, not measurements; atlas/thymus.parts.ts follows.
   const lobes = smoothUnion(
     0.006,
-    ellipsoid([0.011, 0.0095, 0.003], [0.013, 0.027, 0.0065]),
-    ellipsoid([-0.011, 0.0055, 0.003], [0.013, 0.027, 0.0065]),
+    ellipsoid([0.011, 0.0085, 0.003], [0.013, 0.026, 0.0065]),
+    ellipsoid([-0.011, 0.0045, 0.003], [0.013, 0.026, 0.0065]),
   );
   const field = displacedNear(lobes, (x, y, z) => 0.0011 * fbm(x, y, z, 210, 2), 0.006);
-  return polygonise(field, [-0.026, -0.034, -0.009], [0.026, 0.034, 0.009], { cell: 0.0022 });
+  return polygonise(field, [-0.026, -0.034, -0.009], [0.026, 0.042, 0.013], { cell: 0.0022 });
 }
 
 /* ------------------------------------------------------------------ heart */
@@ -480,7 +485,134 @@ export function diaphragmHeight(x: number, z: number): number {
   // Smooth maximum, so the saddle between the domes is rounded rather than creased.
   const k = 0.012;
   const h = Math.max(k - Math.abs(right - left), 0) / k;
-  return Math.max(right, left) + h * h * k * 0.25;
+  return Math.max(right, left) + h * h * k * 0.25 + organLift(x, z);
+}
+
+/**
+ * THE SHEET RESTS ON THE LIVER AND THE STOMACH (audit round 3, hn). The two analytic domes above
+ * were fitted long before the liver and the stomach were reshaped, and the audit found the sheet
+ * 9.4 mm inside the liver (the left lobe's anterior-superior surface, x -0.008, z 0.034 in this
+ * organ's frame) and 9.1 mm inside the stomach (the fundus, x -0.014, z -0.009), with the liver
+ * and stomach top surfaces standing up to 13 mm above the sheet. Gray's 42nd: the diaphragm
+ * is domed over the liver (the right dome) and over the fundus of the stomach (the left), and
+ * the liver's diaphragmatic surface and the gastric fundus are in contact with it. The shells of
+ * the liver and the stomach were reshaped in the last round, so THE DIAPHRAGM is reshaped here,
+ * as the audit rule asks (prefer the smaller, less connected structure).
+ *
+ * HOW. `LIFT_MM` is a hand-held table in the manner of the skull's FLOOR_MM: on a 10 mm grid in this
+ * organ's own frame it holds how far the highest liver or stomach vertex within 7.5 mm of the node
+ * stands above the analytic domes, plus 0.8 mm so that the sheet's triangles, which span about 8 mm,
+ * stay clear between their vertices (measured by tests/qa/geometry.ts; a display margin, not an
+ * anatomical number). Bilinear between nodes, zero outside the table. The numbers are tenths
+ * of a millimetre. REGENERATE IT, do not edit it by hand, if the liver or the stomach is reshaped
+ * again: nothing else notices that they drifted.
+ *
+ * OVER THE BREATH. The viewer carries the whole diaphragm (shell and interior) down by up to
+ * 0.016 m x inflation (`DIAPHRAGM_DISPLAY_TRAVEL_M`, Viewer.applySnapshotToScene), a rigid display
+ * offset that is zero at end-expiration. The contact above holds at that pose only: on inspiration
+ * the sheet descends into a liver and a stomach that do not move, by the same distance, so the
+ * overlap returns, up to 16 mm at inflation 1. That is a limitation of the display offset, stated
+ * in the limitations, and the offset was not changed.
+ */
+const LIFT_X0 = -0.05;
+const LIFT_Z0 = -0.03;
+const LIFT_STEP = 0.01;
+const LIFT_MM10: readonly (readonly number[])[] = [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 85, 125, 89, 0, 0, 0, 0, 0, 0, 0, 0, 2, 18, 22, 0, 0],
+  [0, 4, 29, 113, 125, 99, 0, 0, 0, 0, 0, 0, 0, 0, 19, 27, 35, 13, 0],
+  [0, 15, 40, 76, 107, 42, 0, 0, 0, 0, 0, 0, 0, 5, 27, 34, 37, 17, 0],
+  [0, 11, 34, 45, 85, 65, 0, 0, 0, 0, 0, 0, 0, 6, 27, 47, 47, 18, 0],
+  [0, 0, 22, 91, 114, 97, 15, 0, 0, 0, 0, 0, 0, 4, 31, 47, 47, 0, 0],
+  [0, 0, 57, 108, 133, 111, 26, 0, 0, 0, 0, 0, 0, 4, 23, 31, 26, 0, 0],
+  [0, 0, 54, 108, 133, 111, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+];
+/** How far the sheet is raised at (x, z) to rest on the liver and the stomach, metres. */
+function organLift(x: number, z: number): number {
+  const fx = (x - LIFT_X0) / LIFT_STEP;
+  const fz = (z - LIFT_Z0) / LIFT_STEP;
+  const i = Math.floor(fx);
+  const j = Math.floor(fz);
+  if (i < 0 || j < 0 || j >= LIFT_MM10.length - 1 || i >= LIFT_MM10[0].length - 1) return 0;
+  const u = fx - i;
+  const v = fz - j;
+  const a = LIFT_MM10[j][i] * (1 - u) + LIFT_MM10[j][i + 1] * u;
+  const b = LIFT_MM10[j + 1][i] * (1 - u) + LIFT_MM10[j + 1][i + 1] * u;
+  return ((a * (1 - v) + b * v) / 10) * 0.001;
+}
+
+/**
+ * THE SHEET AND THE CRURA STOP AT THE FRONT OF THE SPINE (audit round 3, hn). The footprint reaches
+ * 0.08 m behind its centre, which put its midline back part (the median arcuate region) up to 4 mm inside
+ * the vertebral column, and the two crura ran 30 to 45 mm BEHIND the vertebral bodies, through the
+ * canal. Gray's 42nd: the crura arise from the ANTERIOR surfaces of the bodies and intervertebral discs
+ * of the upper lumbar vertebrae (the right from L1-L3, the left from L1-L2), and the median arcuate
+ * ligament arches across the front of the aorta at the level of the body of T12/L1; the aorta and the
+ * thoracic duct pass between the crura and the spine. So the diaphragm is IN FRONT of the vertebral
+ * bodies, never behind them. That row of the audit is therefore a defect and not the crural
+ * attachment: the attachment is a contact on the front face, and the sheet had gone through it.
+ *
+ * `SPINE_FACE_Z` is the front-most vertex of the vertebral column shell within 12 mm of the midline, by
+ * 10 mm band of scene y (measured on the shell with tests/qa tooling; hand-held like FLOOR_MM in
+ * shells/skull.ts, so REGENERATE it if the column moves). Linear between rows. The rows are
+ * conservative (the front-most vertex of a band, so a disc bulge counts).
+ */
+const SPINE_FACE_Z: readonly (readonly [number, number])[] = [
+  [-0.04, -0.029],
+  [-0.02, -0.0277],
+  [0, -0.0289],
+  [0.02, -0.0318],
+  [0.04, -0.0359],
+  [0.06, -0.038],
+  [0.08, -0.0418],
+  [0.1, -0.0437],
+];
+/** Gap kept between the vertebral face and the diaphragm, metres: a display margin (1.5 mm: 0.4 mm of it was eaten by the 20 mm spacing of the table below), not an anatomical number. */
+const SPINE_GAP_M = 0.0015;
+export function spineFaceZ(yScene: number): number {
+  const t = SPINE_FACE_Z;
+  if (yScene <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) {
+    if (yScene <= t[i][0]) {
+      const f = (yScene - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+      return t[i - 1][1] + f * (t[i][1] - t[i - 1][1]);
+    }
+  }
+  return t[t.length - 1][1];
+}
+/**
+ * Where a footprint point (x, z) of the sheet really lies front to back: the same z, unless it is
+ * within a vertebral body's width of the midline and would be behind the spine's front face, in which
+ * case it is pressed forward onto the face. Full effect within 17.5 mm of the midline (the lumbar
+ * body's half-width in shells/vertebral_column.ts; the thoracic body is 12.5 mm), fading out by 32 mm so
+ * that the sheet's far sides still reach back to the ribs as the costal part does. Used by the shell
+ * and by every interior part that is laid on the sheet, so they cannot drift apart.
+ */
+export function diaphragmZ(x: number, z: number): number {
+  const origin = organPosition(organDef('diaphragm'));
+  const floor = spineFaceZ(origin.y + diaphragmHeight(x, z)) + SPINE_GAP_M - origin.z;
+  const t = Math.max(0, Math.min(1, (Math.abs(x) - 0.0175) / (0.032 - 0.0175)));
+  const w = 1 - t * t * (3 - 2 * t);
+  return z + w * Math.max(0, floor - z);
+}
+/**
+ * One crus's centreline: from the sheet, down the FRONT of the vertebral bodies, to its lumbar
+ * attachment. Each point sits half a tube radius plus the display gap in front of the face (`r(t)` is the
+ * tube's radius at that parameter, passed by the caller because the shell's crus is thicker than the
+ * atlas's), so the crus rests on the bone and does not enter it. The right crus is the longer (Gray's).
+ */
+export function crusPath(s: number, bottom: number, r: (t: number) => number): V3[] {
+  const origin = organPosition(organDef('diaphragm'));
+  const at = (t: number, x: number, y: number): V3 => [
+    x,
+    y,
+    spineFaceZ(origin.y + y) + r(t) + 1.5 * SPINE_GAP_M - origin.z, // 1.5 times the sheet's gap: the lumbar face bulges where the table is coarsest
+  ];
+  const top = diaphragmHeight(s * 0.011, diaphragmZ(s * 0.011, -0.07));
+  return [at(0, s * 0.011, top), at(0.5, s * 0.009, bottom * 0.5 - 0.0), at(1, s * 0.008, bottom)];
 }
 
 /** Semi-axes of the diaphragm's footprint: it is as wide as the two lungs and about as deep. */
@@ -498,7 +630,7 @@ export const DIAPHRAGM_FOOTPRINT: readonly [number, number] = [0.118, 0.08];
 function diaphragm(): THREE.BufferGeometry {
   const rings = 14;
   const sectors = 48;
-  const positions: number[] = [0, diaphragmHeight(0, 0), 0];
+  const positions: number[] = [0, diaphragmHeight(0, 0), diaphragmZ(0, 0)];
   for (let r = 1; r <= rings; r++) {
     // Rings bunch toward the rim, where the sheet turns down most steeply.
     const f = Math.pow(r / rings, 0.8);
@@ -506,7 +638,7 @@ function diaphragm(): THREE.BufferGeometry {
       const theta = (a / sectors) * TAU;
       const x = DIAPHRAGM_FOOTPRINT[0] * f * Math.cos(theta);
       const z = DIAPHRAGM_FOOTPRINT[1] * f * Math.sin(theta);
-      positions.push(x, diaphragmHeight(x, z), z);
+      positions.push(x, diaphragmHeight(x, z), diaphragmZ(x, z));
     }
   }
   const indices: number[] = [];
@@ -524,18 +656,11 @@ function diaphragm(): THREE.BufferGeometry {
   sheet.setIndex(indices);
   sheet.computeVertexNormals();
 
-  // The two crura that anchor it to the lumbar spine; the right is the longer.
+  // The two crura that anchor it to the lumbar spine; the right is the longer. They lie on the FRONT
+  // of the vertebral bodies (see `crusPath`): they used to run through the vertebral canal.
   const crus = (s: number, bottom: number) =>
-    tubeAlong(
-      [
-        [s * 0.014, diaphragmHeight(s * 0.014, -0.07), -0.07],
-        [s * 0.011, -0.05, -0.064],
-        [s * 0.008, bottom, -0.058],
-      ],
-      (t) => 0.006 - 0.0025 * t,
-      { tubular: 16, radial: 7 },
-    );
-  return merge([sheet, crus(1, -0.098), crus(-1, -0.084)]);
+    tubeAlong(crusPath(s, bottom, (t) => 0.0045 - 0.002 * t), (t) => 0.0045 - 0.002 * t, { tubular: 16, radial: 7 });
+  return merge([sheet, crus(1, -0.075), crus(-1, -0.065)]);
 }
 
 /* ------------------------------------------------------------- oesophagus */
@@ -1383,6 +1508,13 @@ function ovaries(): THREE.BufferGeometry {
   return merge(parts);
 }
 
+/*
+ * THE CERVIX IN THE VAULT IS ANATOMY, NOT AN OVERLAP (round 3, agent pv). The audit reads the uterus 5.5 mm inside this shell; Gray's
+ * (GRAYS42, female genital organs) has the lower part of the cervix, the portio vaginalis, project into the top of the vagina and the
+ * vault (fornices) wrap it on every side, so the two closed surfaces must interpenetrate there. 5.5 mm is a lower bound on the depth
+ * of the cervical tip below the vault's own surface and is far less than the vaginal lumen's 19 mm width, so the cervix is not
+ * deeper than the vault and nothing here was changed. The uterus belongs to another agent in this round.
+ */
 function vagina(): THREE.BufferGeometry {
   // The canal is a collapsed tube, wider from side to side than front to back; the
   // field is evaluated in a frame squeezed along z to flatten it.

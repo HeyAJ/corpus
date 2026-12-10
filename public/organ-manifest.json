@@ -1,7 +1,7 @@
 {
   "generatedBy": "tools/placeholder-organs.ts",
   "note": "Bounding spheres and centroids of the authored organ shells, in the BODY frame (+x = the patient's right; the renderer mirrors x). Anything that replaces a shell must match these within a few millimetres, or the camera focus animation and the sim-driven pulse scaling will be framed on the wrong point.",
-  "totalTriangles": 234640,
+  "totalTriangles": 233628,
   "organs": [
     {
       "id": "brain",
@@ -183,11 +183,11 @@
       "id": "intestine_large",
       "triangles": 7480,
       "budget": 9000,
-      "boundingRadius_m": 0.15912,
+      "boundingRadius_m": 0.15914,
       "worldCentre_m": [
-        -0.0021,
-        -0.1496,
-        0.0084
+        -0.0027,
+        -0.1507,
+        0.0032
       ]
     },
     {
@@ -279,6 +279,17 @@
       ]
     },
     {
+      "id": "prostate",
+      "triangles": 5508,
+      "budget": 8000,
+      "boundingRadius_m": 0.04663,
+      "worldCentre_m": [
+        0.0002,
+        -0.26,
+        -0.0065
+      ]
+    },
+    {
       "id": "eyes",
       "triangles": 5500,
       "budget": 8000,
@@ -312,17 +323,6 @@
       ]
     },
     {
-      "id": "prostate",
-      "triangles": 5292,
-      "budget": 8000,
-      "boundingRadius_m": 0.04524,
-      "worldCentre_m": [
-        0.0003,
-        -0.2599,
-        -0.0044
-      ]
-    },
-    {
       "id": "kidney_l",
       "triangles": 5272,
       "budget": 8000,
@@ -342,17 +342,6 @@
         0,
         0.4158,
         -0.0116
-      ]
-    },
-    {
-      "id": "bladder",
-      "triangles": 4808,
-      "budget": 8000,
-      "boundingRadius_m": 0.05028,
-      "worldCentre_m": [
-        0,
-        -0.2368,
-        0.012
       ]
     },
     {
@@ -389,14 +378,14 @@
       ]
     },
     {
-      "id": "thyroid",
-      "triangles": 4192,
+      "id": "bladder",
+      "triangles": 4348,
       "budget": 8000,
-      "boundingRadius_m": 0.02862,
+      "boundingRadius_m": 0.04317,
       "worldCentre_m": [
         0,
-        0.33,
-        0.005
+        -0.2277,
+        0.012
       ]
     },
     {
@@ -419,6 +408,17 @@
         0,
         -0.2566,
         -0.0052
+      ]
+    },
+    {
+      "id": "thyroid",
+      "triangles": 3800,
+      "budget": 8000,
+      "boundingRadius_m": 0.02995,
+      "worldCentre_m": [
+        0,
+        0.33,
+        0.0067
       ]
     },
     {
@@ -445,23 +445,23 @@
     },
     {
       "id": "thymus",
-      "triangles": 3368,
+      "triangles": 3032,
       "budget": 8000,
-      "boundingRadius_m": 0.0352,
+      "boundingRadius_m": 0.0313,
       "worldCentre_m": [
-        0.0001,
-        0.2456,
-        0.0299
+        -0.0001,
+        0.2526,
+        0.0329
       ]
     },
     {
       "id": "nasal_cavity",
-      "triangles": 2464,
+      "triangles": 2424,
       "budget": 8000,
-      "boundingRadius_m": 0.05401,
+      "boundingRadius_m": 0.05313,
       "worldCentre_m": [
         0,
-        0.4319,
+        0.4307,
         0.0519
       ]
     },
@@ -535,11 +535,11 @@
       "id": "diaphragm",
       "triangles": 1744,
       "budget": 8000,
-      "boundingRadius_m": 0.12144,
+      "boundingRadius_m": 0.11951,
       "worldCentre_m": [
         0,
-        0.0357,
-        -0.006
+        0.0474,
+        -0.004
       ]
     },
     {

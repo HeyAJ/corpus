@@ -28,13 +28,13 @@ import { add, bead as beadAt, beads as beadsOf, cord, fibonacciSphere, sample, u
  * great-vessel roots above it) when they sat at z 0 and ran 30 mm each way from y +-0.002. Gray's 42nd
  * puts the thymus in the anterior mediastinum ON the pericardium and in FRONT of the great vessels,
  * so the lobes are carried 3 mm forward (z 0.003; the sternum's back face is about 7 mm further on),
- * shortened to a 27 mm half-length and raised 3.5 mm (right) and 7.5 mm (left) so the lower tips clear
+ * shortened to a 26 mm half-length and raised 6.5 mm (right) and 6.5 mm (left) so the lower tips clear
  * the heart's top. The thymus is the organ of childhood and is largely fat in an adult, so the
  * shorter gland is not the less true. Every number is a drawing choice, not a measurement. The z of
  * the lobe centre is added to everything that used to be drawn at an absolute z.
  */
-const LOBE = (s: number): V3 => [s * 0.011, s > 0 ? 0.0095 : 0.0055, 0.003];
-const R: V3 = [0.013, 0.027, 0.0065];
+const LOBE = (s: number): V3 => [s * 0.011, s > 0 ? 0.0085 : 0.0045, 0.003];
+const R: V3 = [0.013, 0.026, 0.0065];
 
 /** Artery and vein centrelines for one lobe (s = +1 patient's right). Exported for the flows. */
 export function thymusPaths(s: number): { artery: V3[]; vein: V3[] } {
@@ -137,7 +137,7 @@ export const parts: PartBuilder = () => {
     for (const d of dirs) fat.push([c[0] + d[0] * R[0] * 0.81, c[1] + d[1] * R[1] * 0.81, c[2] + d[2] * R[2] * 0.81 * 0.9]);
   }
 
-  const [bmin, bmax]: [V3, V3] = [[-0.028, -0.036, -0.005], [0.028, 0.036, 0.011]];
+  const [bmin, bmax]: [V3, V3] = [[-0.028, -0.036, -0.005], [0.028, 0.044, 0.013]];
   return [
     { id: 'right_lobe', geometry: polygonise(lobeAt(1, [0.87, 0.93, 0.75]), ...lobeBox(1), { cell }) },
     { id: 'left_lobe', geometry: polygonise(lobeAt(-1, [0.87, 0.93, 0.75]), ...lobeBox(-1), { cell }) },

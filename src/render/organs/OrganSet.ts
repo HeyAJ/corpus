@@ -5,12 +5,12 @@ import { createOrganAbsorptionMaterial, assertOrderIndependent } from '../materi
 import { createOrganRimMaterial, assertRimOrderIndependent } from '../materials/OrganRim';
 import { createOrganSolidMaterial, createFluidMaterial } from '../materials/OrganSolid';
 import { GeometryFactory } from '../anatomy/GeometryFactory';
-import { GI_CENTRELINES, ORGAN_DEFS, groupOffset as layoutGroupOffset, organDef as organDefOf, organPosition } from '../anatomy/layout';
+import { GI_CENTRELINES, ORGAN_DEFS, groupOffset as layoutGroupOffset, organPosition } from '../anatomy/layout';
 import { fetalFit, gravidBody, type FetalFit } from '../anatomy/models';
 import { activityColour, activityColourBelow } from './activityRamp';
 import { ALARM_HEX } from './alarmOrgans';
 import { amnioticSacRadii } from '../anatomy/atlas/uterus.parts';
-import { DISPLACED_ORGANS, REACH_LOWEST_Y, pregnancyDisplacement, pushFraction, reachBody, type UterusBody } from '../anatomy/pregnancyDisplacement';
+import { displaceArray, fieldMayTouch, isDisplacedOrgan, prepareField, uterusFieldBody, type PreparedField, type UterusBody } from '../anatomy/pregnancyDisplacement';
 import { ANATOMY, atlasOf } from '../../data/anatomy';
 import { LAYER_LOOK, layerBuildNeeded, layerOrganInBody, layerOrganVisible, noLayers, type LayerFlags, type LayerId } from './layers';
 
@@ -131,6 +131,7 @@ const WHITE = new THREE.Color(0xffffff);
  * order-independence argument above are untouched. The numbers were set by eye on the
  * heart (the worst case) and are drawing choices.
  */
+const IDENTITY = new THREE.Matrix4();
 const RECEDE_DENSITY = 0.22;
 
 /**
@@ -278,13 +279,23 @@ export interface OrganHandle {
   rawCentre: THREE.Vector3;
   rawRadius: number;
   /**
-   * PREGNANCY DISPLACEMENT (see pregnancyDisplacement.ts). For an organ the uterus pushes aside:
-   * the positions exactly as the geometry factory built them, kept so that every week's
-   * displacement is computed from the BASE shape (never from the last week's displaced one, which
-   * would accumulate), and the week the live positions were last written for (-1: never).
+   * PREGNANCY DISPLACEMENT (see pregnancyDisplacement.ts). For every soft structure (all organs
+   * but the uterus, the fetus and the bones): the positions exactly as the geometry factory built
+   * them, kept so that every week's displacement is computed from the BASE shape (never from the
+   * last week's displaced one, which would accumulate), and the week the live positions were last
+   * written for (-1: never).
    */
   basePositions: Float32Array | null;
   displacedWeek: number;
+  /**
+   * The bounding sphere of the BASE shape in the world (centre, radius), so that a structure that
+   * lies wholly beyond the push's reach (the head, the arms, the legs) is skipped without a loop,
+   * and whether the live positions currently differ from the base ones (so that such a structure
+   * is rewritten to its base only if it was ever moved).
+   */
+  baseWorldCentre: THREE.Vector3;
+  baseWorldRadius: number;
+  displacedLive: boolean;
 }
 
 export class OrganSet {
@@ -301,10 +312,12 @@ export class OrganSet {
   /**
    * Organs whose displaced positions are out of date because the week changed. They are rewritten
    * a few per frame in `update` (a time-lapse changes the week every few frames and a rewrite of
-   * all eight organs, with normals, is several milliseconds), except that an organ that has just
+   * all the organs within the uterus's reach, with normals, is several milliseconds), except that an organ that has just
    * arrived is displaced at once so it is never drawn through the uterus.
    */
   private readonly displaceQueue = new Set<OrganHandle>();
+  /** The prepared pregnancy field of the last week asked for (see `fieldFor`). */
+  private fieldCache: { week: number; field: PreparedField | null } = { week: -1, field: null };
   /** Which layers are switched on, and the selected organ: together they decide what a layer organ does. */
   private layers: LayerFlags = noLayers();
   private selectedId: OrganId | null = null;
@@ -468,6 +481,9 @@ export class OrganSet {
       rawRadius: 0.05,
       basePositions: null,
       displacedWeek: -1,
+      baseWorldCentre: new THREE.Vector3(),
+      baseWorldRadius: 0,
+      displacedLive: false,
     };
   }
 
@@ -616,9 +632,17 @@ export class OrganSet {
     // A displaced organ keeps its base positions and is shown displaced for the current week.
     h.basePositions = null;
     h.displacedWeek = -1;
-    if (DISPLACED_ORGANS[h.id]) {
+    h.displacedLive = false;
+    if (isDisplacedOrgan(h.id, h.def.layer)) {
       const position = geometry.getAttribute('position');
       h.basePositions = Float32Array.from(position.array as ArrayLike<number>);
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const bs = geometry.boundingSphere;
+      if (bs) {
+        // The organ's own rotation (the spleen and the kidneys are drawn turned) carries the sphere's centre.
+        h.baseWorldCentre.copy(bs.center).applyMatrix4(this.rotationOf(h) ?? IDENTITY).add(h.basePosition);
+        h.baseWorldRadius = bs.radius;
+      }
       this.displace(h);
     }
 
@@ -640,43 +664,58 @@ export class OrganSet {
     return this.body.pregnant ? Math.max(0, Math.round(this.body.gestationWeeks)) : 0;
   }
 
-  /** The uterus's ellipsoid in the world, or null when this body is not drawn with a gravid uterus. */
+  /** The push body of the gravid uterus in the world, or null when this body is not drawn with a gravid uterus. */
   private uterusBody(week: number): UterusBody | null {
     if (week < 6 || this.body.sex !== 'female') return null;
-    const { centre, radii } = gravidBody(week);
-    const o = organPosition(organDefOf('uterus'));
-    return reachBody({ centre: [o.x + centre[0], o.y + centre[1], o.z + centre[2]], radii }, o.y + REACH_LOWEST_Y);
+    return uterusFieldBody(week);
+  }
+
+  /** The prepared field for a week, cached because every organ of one week uses the same one. */
+  private fieldFor(week: number): PreparedField | null {
+    if (this.fieldCache.week !== week) {
+      const body = this.uterusBody(week);
+      this.fieldCache = { week, field: body ? prepareField(week, body) : null };
+    }
+    return this.fieldCache.field;
+  }
+
+  /** The organ's authored rotation as a matrix, or null when it has none (and no pitch is added: that is a display pose). */
+  private rotationOf(h: OrganHandle): THREE.Matrix4 | null {
+    const r = h.def.rotation;
+    if (!r) return null;
+    return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r[0], r[1], r[2], 'XYZ'));
   }
 
   /**
-   * Write the displaced positions of one organ for the current week from its base positions, then
-   * refresh normals, bounds and the numbers the camera and labels read. The organs concerned
-   * have no rotation in organs.json, so the world point is the local one plus the organ's base
-   * position.
+   * Write the displaced positions of one structure for the current week from its base positions,
+   * then refresh normals, bounds and the numbers the camera and labels read. The field is a
+   * function of the WORLD point, so the structure's own rotation (the spleen, the kidneys) is
+   * applied on the way in and undone on the way out; `displaceArray` does both. A structure that
+   * lies wholly beyond the reach is not looped over at all, and one that was never moved is not
+   * rewritten, which is what keeps a week change of a time-lapse cheap: most of the 49 structures
+   * are the head, the limbs and the back, far from any uterus.
    */
-  private displace(h: OrganHandle): void {
+  private displace(h: OrganHandle): boolean {
     const base = h.basePositions;
-    const kind = DISPLACED_ORGANS[h.id];
-    if (!base || !kind) return;
+    if (!base) return false;
     const week = this.currentWeek();
-    const body = this.uterusBody(week);
+    const field = this.fieldFor(week);
     const position = h.geometry.getAttribute('position') as THREE.BufferAttribute;
     const live = position.array as Float32Array;
-    if (live.length !== base.length) return;
-    if (!body || pushFraction(week) <= 0) {
-      if (h.displacedWeek !== -1 && h.displacedWeek !== 0) live.set(base);
-      else if (h.displacedWeek === -1) live.set(base);
+    if (live.length !== base.length) return false;
+    const touched = field !== null && fieldMayTouch(field, h.baseWorldCentre.x, h.baseWorldCentre.y, h.baseWorldCentre.z, h.baseWorldRadius);
+    if (!touched) {
+      h.displacedWeek = week;
+      if (!h.displacedLive) return false;
+      live.set(base);
+      h.displacedLive = false;
     } else {
       const o = h.basePosition;
-      const d: [number, number, number] = [0, 0, 0];
-      for (let i = 0; i < base.length; i += 3) {
-        pregnancyDisplacement(week, body, kind, base[i] + o.x, base[i + 1] + o.y, base[i + 2] + o.z, d);
-        live[i] = base[i] + d[0];
-        live[i + 1] = base[i + 1] + d[1];
-        live[i + 2] = base[i + 2] + d[2];
-      }
+      const rot = this.rotationOf(h);
+      displaceArray(field, base, live, [o.x, o.y, o.z], rot ? rot.elements : null);
+      h.displacedLive = true;
+      h.displacedWeek = week;
     }
-    h.displacedWeek = week;
     position.needsUpdate = true;
     if (h.geometry.index) h.geometry.computeVertexNormals();
     h.geometry.computeBoundingSphere();
@@ -688,6 +727,7 @@ export class OrganSet {
       h.rawCentre.copy(sphere.center);
       h.rawRadius = sphere.radius;
     }
+    return true;
   }
 
   /** Mark every built, displaced organ for a rewrite at the current week. */
@@ -768,11 +808,13 @@ export class OrganSet {
   /** Advance the state tweens, the fade-in and the activity tint. `dtMs` is real time. */
   update(dtMs: number): void {
     // At most two displaced organs per frame: see `displaceQueue`.
+    // Only a structure that is actually rewritten counts against the budget: the ones far from the
+    // uterus are settled without a loop (see `displace`).
     let budget = 2;
     for (const h of this.displaceQueue) {
       this.displaceQueue.delete(h);
-      if (h.displacedWeek !== this.currentWeek()) this.displace(h);
-      if (--budget <= 0) break;
+      if (h.displacedWeek !== this.currentWeek() && this.displace(h)) budget--;
+      if (budget <= 0) break;
     }
     const activityBlend = 1 - Math.exp(-dtMs / ACTIVITY_TAU_MS);
 

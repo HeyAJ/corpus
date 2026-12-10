@@ -145,6 +145,21 @@
   }
 }
 
+/*
+ * SHORT LANDSCAPE (a phone on its side, 844 x 390). The card starts at 64 px and, with the 116 px
+ * square, ends about 300 px down, which is past the top of the dock row (about 285 px, where the
+ * Layers chip stands beside the menu chip, layers.module.css): the caption "activity index, not
+ * temperature" printed through the word "Layers" (the checker's TEXTHIT). The square is 84 px here,
+ * which brings the card's bottom to about 270 px, clear of the chip; the legend and caption keep
+ * their 11 px type. 84 px is a display choice, as the 116 and 168 px sizes are.
+ */
+@media (max-height: 560px) and (min-width: 721px) {
+  .canvas {
+    width: 84px;
+    height: 84px;
+  }
+}
+
 @media (max-width: 720px) {
   .card {
     padding: 6px;

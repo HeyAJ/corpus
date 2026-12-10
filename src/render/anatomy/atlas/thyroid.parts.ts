@@ -97,13 +97,13 @@ export const parts: PartBuilder = () => {
   const box = (m: number): [V3, V3] => [[-0.028 + m, -0.02 + m, -0.014 + m], [0.028 - m, 0.028 - m, 0.018 - m]];
   const [bmin, bmax] = box(0);
   const cell = 0.0014;
-  const isthmusRod = capsule([-0.011, -0.008, 0.011], [0.011, -0.008, 0.011], 0.003);
+  const isthmusRod = capsule([-0.011, -0.008, 0.0102], [0.011, -0.008, 0.0102], 0.003);
 
   const capsuleField = smoothUnion(
     0.004,
     lobeField(1, 0.0066, 0.0205, 0.0073),
     lobeField(-1, 0.0066, 0.0205, 0.0073),
-    capsule([-0.012, -0.008, 0.011], [0.012, -0.008, 0.011], 0.0036),
+    capsule([-0.012, -0.008, 0.0102], [0.012, -0.008, 0.0102], 0.0036),
   );
 
   const arteries: THREE.BufferGeometry[] = [];
@@ -168,7 +168,7 @@ export const parts: PartBuilder = () => {
     // Level 1 again: the variable pyramidal lobe, rising from the isthmus beside the midline.
     {
       id: 'pyramidal_lobe',
-      geometry: tubeAlong([[0.003, -0.006, 0.011], [0.0032, 0.003, 0.0108], [0.0026, 0.012, 0.010]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
+      geometry: tubeAlong([[0.003, -0.006, 0.0102], [0.0032, 0.003, 0.010], [0.0026, 0.012, 0.0094]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
     },
     // Children of `follicles`.
     { id: 'follicular_cells', geometry: beadsOf(cells, FOLLICLE.cell, 5, 3) },

@@ -256,6 +256,9 @@ function sacrumFront(yHip: number, x: number): V3 {
   return [x, yHip, z + 0.0003];
 }
 
+/** How far behind the straight chord the lower gluteus maximus fibres arch round the ischial spine, metres. A display choice. */
+const GMAX_ARCH_M = 0.028;
+
 type End = 'hip' | 'femur' | 'sacrum' | 'free';
 const G = (id: string, o: Omit<Spec, 'ends'>, ends: [End, End]): THREE.BufferGeometry[] => pair(bellyOf(id, { ...o, ends }));
 
@@ -372,7 +375,13 @@ export function hipThighLeaves(): Record<string, THREE.BufferGeometry[]> {
   out.gluteus_medius = pair(sheetOf('gluteus_medius', ptsGMed.map((p) => snap(p)), [grTop, grLateral, grLowLat].map((p) => p), 0.0045, ['hip', 'femur'], () => [], 6));
   const gmaxO: V3[] = [snap(iliac(0.03, -0.06)), snap(iliac(0.045, -0.075)), snap(sacrumBack(-0.105, 0.012)), snap(sacrumBack(-0.13, 0.008)), snap(coccyxBack(-0.155, 0.002))];
   const gmaxI: V3[] = [snap([GREATER[0] + 0.004, GREATER[1] - 0.006, GREATER[2] - 0.0105]), snap(thigh(-0.19, 238, shaftRadiusAt(-0.19))), snap(thigh(-0.2, 232, shaftRadiusAt(-0.2))), snap(thigh(-0.205, 215, shaftRadiusAt(-0.205))), snap(thigh(-0.21, 205, shaftRadiusAt(-0.21)))];
-  out.gluteus_maximus = pair(sheetOf('gluteus_maximus', gmaxO, gmaxI, 0.007, ['sacrum', 'femur'], () => [], 8, [0.04, -0.13, 0.0]));
+  // The three sacral and coccygeal rails used to run as straight chords from the sacrum to the femur, which in this narrow pelvis cut
+  // through the pelvic cavity: the audit found the sheet 3.4 mm inside the psoas major at the pelvic brim and 3.4 mm inside the levator
+  // ani beside the ischial spine. Gray's (GRAYS42): gluteus maximus lies BEHIND the sacrotuberous ligament and the ischial spine,
+  // outside the cavity, so its lower fibres arch backwards round them. Each of those rails therefore passes through one waypoint
+  // half way along it and `GMAX_ARCH_M` further back: a display choice for the curve (no thickness or arc is cited).
+  const gmaxVia = (i: number): V3[] => (i < 2 ? [] : [[(gmaxO[i][0] + gmaxI[i][0]) / 2, (gmaxO[i][1] + gmaxI[i][1]) / 2, (gmaxO[i][2] + gmaxI[i][2]) / 2 - GMAX_ARCH_M]]);
+  out.gluteus_maximus = pair(sheetOf('gluteus_maximus', gmaxO, gmaxI, 0.007, ['sacrum', 'femur'], gmaxVia, 8, [0.04, -0.13, 0.0]));
   out.tensor_fasciae_latae = G('tensor_fasciae_latae', {
     guides: [iliac(0.141, -0.068, 0.0), [0.119, -0.12, 0.034], [0.122, -0.158, 0.015]],
     w: 0.0085, t: 0.0035, a: 0.1, b: 0.3, tendon: 0.2, n: 6,

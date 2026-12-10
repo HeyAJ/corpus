@@ -55,6 +55,9 @@
   --tissue-tint: #f2c4c4;
 
   /* --- drug / receptor accents ---------------------------------------- */
+  /* Text drawn ON an accent fill (the drug-group letter tiles). Black, because every accent is a
+     light-to-mid colour: black reaches 4.9:1 on the darkest (violet) where white reaches 4.2:1. */
+  --ink-on-accent: #000000;
   --accent-hot: #ff2d6b;
   --accent-cool: #38c6f4;
   --accent-blue: #a9bcf5;

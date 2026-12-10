@@ -33,6 +33,27 @@
   top: calc(50% - 40px);
 }
 
+/*
+ * PHONE: THE PADS STAY ABOVE THE RESUSCITATION CARD. On a phone the card is a bottom sheet about
+ * 310 px tall, and the pads were placed from the stage centre (50 %), so at 360 x 740 the left pad
+ * ("Place left pad, left mid-axillary line", 98 px tall) ran from 330 to 428 px while the card's
+ * header began at 335 px: the lower part of the button, and its tap, belonged to the card
+ * (the checker's COVERED, 1 of 1 points). ProcedurePanel measures the card's top and publishes it
+ * as --pad-limit on the pad layer; the left pad's top is the lesser of its usual place and 8 px
+ * above the card, the right pad keeps its usual 56 px offset above the left one. Wide screens
+ * dock the card to the right, so --pad-limit is unset there and the usual places stand.
+ * 8 px of air is a display choice.
+ */
+@media (max-width: 720px) {
+  .padLeft {
+    top: min(calc(50% - 40px), calc(var(--pad-limit, 100%) - 98px - 8px));
+  }
+
+  .padRight {
+    top: calc(min(calc(50% - 40px), calc(var(--pad-limit, 100%) - 98px - 8px)) - 56px);
+  }
+}
+
 .padIdle {
   opacity: 0.25;
 }

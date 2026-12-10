@@ -121,6 +121,8 @@ export function ConditionTag({ tag }: { tag: ConditionTagData }) {
     <span
       className={`${styles.tag} ${SEVERITY_CLASS[tag.severity]}`}
       role="status"
+      data-tag
+      data-tag-id={tag.id}
       aria-label={`${SEVERITY_WORD[tag.severity]}: ${tag.label}. ${tag.detail}`}
       title={tag.detail}
     >
