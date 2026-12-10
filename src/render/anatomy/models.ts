@@ -314,9 +314,14 @@ function thyroid(): THREE.BufferGeometry {
     0.004,
     ellipsoid([0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
     ellipsoid([-0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
-    capsule([-0.012, -0.008, 0.006], [0.012, -0.008, 0.006], 0.0045), // isthmus, across the trachea
+    // Isthmus, across the FRONT of the trachea. MOVED 4 MM FORWARD IN AUDIT ROUND 3 (hn): at z 0.006 its
+    // back face was 4.3 mm inside the tracheal wall at scene y 0.3186 (the trachea's front wall is at
+    // z 0.0117 there: centreline z 0.0019 plus radius 0.0098). Gray's 42nd: the isthmus lies over the
+    // second to fourth tracheal rings, ANTERIOR to them, so its back face now rests on the wall
+    // (z 0.0115, a display choice that leaves the ring ridges, 1.1 mm deep, touching).
+    capsule([-0.012, -0.008, 0.010], [0.012, -0.008, 0.010], 0.0045),
   );
-  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.012], { cell: 0.0018 });
+  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.016], { cell: 0.0018 });
 }
 
 /* ----------------------------------------------------------------- thymus */

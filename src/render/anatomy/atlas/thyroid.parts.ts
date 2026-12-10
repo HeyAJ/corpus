@@ -85,16 +85,16 @@ export function thyroidPaths(s: number): { superior: V3[]; inferior: V3[]; vSupe
 
 export const parts: PartBuilder = () => {
   const lobeField = (s: number, rx: number, ry: number, rz: number) => ellipsoid(LOBE_C(s), [rx, ry, rz]);
-  const box = (m: number): [V3, V3] => [[-0.028 + m, -0.02 + m, -0.014 + m], [0.028 - m, 0.028 - m, 0.012 - m]];
+  const box = (m: number): [V3, V3] => [[-0.028 + m, -0.02 + m, -0.014 + m], [0.028 - m, 0.028 - m, 0.016 - m]];
   const [bmin, bmax] = box(0);
   const cell = 0.0014;
-  const isthmusRod = capsule([-0.011, -0.008, 0.006], [0.011, -0.008, 0.006], 0.003);
+  const isthmusRod = capsule([-0.011, -0.008, 0.010], [0.011, -0.008, 0.010], 0.003);
 
   const capsuleField = smoothUnion(
     0.004,
     lobeField(1, 0.008, 0.0205, 0.0073),
     lobeField(-1, 0.008, 0.0205, 0.0073),
-    capsule([-0.012, -0.008, 0.006], [0.012, -0.008, 0.006], 0.0036),
+    capsule([-0.012, -0.008, 0.010], [0.012, -0.008, 0.010], 0.0036),
   );
 
   const arteries: THREE.BufferGeometry[] = [];
@@ -149,7 +149,7 @@ export const parts: PartBuilder = () => {
   return [
     { id: 'right_lobe', geometry: polygonise(lobeField(1, 0.0068, 0.0188, 0.0062), bmin, bmax, { cell }) },
     { id: 'left_lobe', geometry: polygonise(lobeField(-1, 0.0068, 0.0188, 0.0062), bmin, bmax, { cell }) },
-    { id: 'isthmus', geometry: polygonise(isthmusRod, [-0.015, -0.014, 0.0], [0.015, -0.002, 0.012], { cell: 0.001 }) },
+    { id: 'isthmus', geometry: polygonise(isthmusRod, [-0.015, -0.014, 0.004], [0.015, -0.002, 0.016], { cell: 0.001 }) },
     { id: 'follicles', geometry: mergeParts([scatter(1, 46, 0.0009, 0.72, 11, 0, 6, 4), scatter(-1, 46, 0.0009, 0.72, 23, 0, 6, 4)]) },
     { id: 'c_cells', geometry: mergeParts([scatter(1, 12, 0.0005, 0.7, 37, 0.3, 5, 3), scatter(-1, 12, 0.0005, 0.7, 41, 0.3, 5, 3)]) },
     { id: 'capsule', geometry: polygonise(capsuleField, bmin, bmax, { cell }) },
@@ -159,7 +159,7 @@ export const parts: PartBuilder = () => {
     // Level 1 again: the variable pyramidal lobe, rising from the isthmus beside the midline.
     {
       id: 'pyramidal_lobe',
-      geometry: tubeAlong([[0.003, -0.006, 0.006], [0.0032, 0.003, 0.0058], [0.0026, 0.012, 0.005]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
+      geometry: tubeAlong([[0.003, -0.006, 0.010], [0.0032, 0.003, 0.0098], [0.0026, 0.012, 0.009]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
     },
     // Children of `follicles`.
     { id: 'follicular_cells', geometry: beadsOf(cells, FOLLICLE.cell, 5, 3) },

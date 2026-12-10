@@ -3,6 +3,7 @@ import type { PartBuilder, PartGeometry } from '../parts';
 import { mergeParts, tubeAlong, type V3 } from '../sdf';
 import { bead, cord } from './gland_shared';
 import { blob as ball, stick } from './gi_shared';
+import { FRONTAL_SINUS_Y } from '../shells/nasal_cavity';
 
 /**
  * INTERIOR OF THE NASAL CAVITY AND SINUSES, in the organ's own frame (origin organs.json
@@ -202,7 +203,7 @@ export const parts: PartBuilder = () => {
   );
 
   /* ---- sinuses ---------------------------------------------------------------- */
-  out.push(P('frontal_sinuses', both((s) => [plate(m(s, [0.0205, 0.0535, 0.005]), [0.0065, 0.0055, 0.007])])));
+  out.push(P('frontal_sinuses', both((s) => [plate(m(s, [0.0205, FRONTAL_SINUS_Y, 0.005]), [0.0065, 0.0055, 0.007])])));
   {
     const cells: G[] = [];
     const sites: V3[] = [[0.0148, 0.0185, 0.0], [0.0178, 0.0165, 0.0075], [0.015, 0.015, 0.0105], [0.0182, 0.012, 0.0], [0.015, 0.01, 0.0075], [0.0185, 0.0075, -0.0045], [0.015, 0.017, -0.005], [0.0183, 0.0105, -0.006]];
