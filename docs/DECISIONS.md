@@ -1485,3 +1485,113 @@ reached only 0.27 activity in the render, so the visible shift between rest and 
 mechanism). Freezing the sarcomere (the point of the junction and sarcomere pair is that a
 blocker and a contraction change what is drawn). Exaggerating `SHORTEN` to make exercise visible
 (the figure would no longer resemble the measured proportions of the bands).
+
+## ADR-057 — The glass body is a layer a visitor can switch off, on by default
+
+The see-through skin (ADR-037) was always drawn. A visitor who wanted to see only the organs had
+no way to remove it, and with the Muscles layer off the glass was the one thing left between them
+and the viscera.
+
+**The decision.** The glass becomes the first row of the Layers control, "Glass body", ON at start,
+so the first view is unchanged. Switching it off hides it completely, including the one-third
+ghost it keeps while an organ is open. The outline's own fade target becomes 0, so it eases out
+rather than popping. The chip's count leaves it out and still counts only the layers a visitor
+adds, so the default view still reads "Layers". Share links carry it as a separate strict key,
+`glass`, which may be only `0` or `1`. It is written only as `glass=0`, and an absent key means on.
+
+**Rejected.**
+- Counting it in the chip: the untouched default would read "Layers, 1 on" although nothing had
+  been added.
+- Making it a member of `layers`: every link made before the change carries a `layers` list
+  without it, so opening an old link would switch the glass off.
+- A separate corner switch: the corner switches were folded into this one control for the room
+  they took on a phone (ADR-048).
+
+## ADR-058 — A sex-specific layer organ is a twin organ, not a branch inside one builder
+
+The pelvic floor had one geometry for both bodies. In a female body its external urethral
+sphincter sat at the male membranous urethra and surrounded nothing. The perineal membrane was
+two wings with the midline open, so it was pierced by neither the urethra nor the vagina.
+
+**The decision.** The codebase already gives a body its own organs with `sex` in `organs.json`
+(prostate, testes, penis, uterus, ovaries, vagina). The female pelvic floor is therefore a twin
+organ, `pelvic_floor_muscles_female`, placed on this female body's own urethra, vagina and anal
+canal. It has two female-only parts, the compressor urethrae and the sphincter urethrovaginalis.
+The existing organ gets `sex: male` and stays byte-identical. Layer organs now honour `sex` the way
+default organs do (`layerOrganInBody` in `src/render/organs/layers.ts`). After a sex switch, a
+selected organ the body lacks is cleared, and the pelvic floor moves to its twin.
+
+**Rejected.**
+- A body-dependent branch inside one builder: layer meshes are built lazily and cached, so a
+  cached mesh would go stale on a sex switch, and the builder would need the body at build time.
+- Reshaping the shared geometry into a compromise that fits neither body.
+
+## ADR-059 — A fluid enters the body with its water
+
+The whole-project audit found that 1 L of normal saline drove serum sodium from 142 to 157 mEq/L
+and chloride from 104 to 118 in an hour. A payload's solute was added to the pools, while its
+water, tagged isotonic, was kept out of the concentration step that mixes it. So the salt
+arrived without the water it is dissolved in.
+
+**The decision.** `applyPayload` mixes water and solute together into an extracellular pool of
+0.2 × body mass: c' = (cE + m)/(E + V) for sodium, potassium, chloride, bicarbonate and calcium.
+The water stays tagged isotonic, so it is not diluted a second time, and glucose still enters
+once. Plasma leaving the vessels (outward refill and capillary leak) is tagged too, so it no longer
+concentrates sodium. Inward refill is left untagged on purpose: this kidney excretes no sodium,
+and inward refill is what balances its urine water. One litre of saline now moves sodium from
+142 to 143.4 and chloride from 104 to 107.9. The Adrogué–Madias formula is a cited check in the
+test, not a model constant.
+
+**Rejected.**
+- Mixing into total body water: the infusate stays extracellular in this model, which has no
+  intracellular water shift.
+- Tagging inward refill as well: resting sodium then drifted from 142 to 156.6 in 24 h, and the
+  homeostasis potassium test failed.
+
+## ADR-060 — The antifibrinolytic direction is clot stability, not clotting-factor activity
+
+Tranexamic acid is the only drug that writes `blood.coagulation` with a positive sign. Its data
+note calls the positive direction antifibrinolytic. `coagulation.ts` turned any positive value
+into factor activity above normal, so the drug read INR 0.60 and aPTT 18 s, results an
+antifibrinolytic never produces.
+
+**The decision.** The negative direction of the effect sets factor activity (INR, aPTT). The
+positive direction becomes `clotStability`, which multiplies only the ceiling of the
+bleed-stopping process. Tranexamic acid now reads INR 1.00 and aPTT 30.0 s. A 10 mL/min bleed
+treated with it reaches haemostasis 0.797 at 9 min, against 0.596 without it.
+
+**Rejected.**
+- A separate fibrinolysis target with tranexamic acid moved onto it. This is the cleaner model,
+  but it needs regenerated drug data. An online ingest on 2026-11-27 did not reproduce the
+  committed data byte for byte, so the data could not be regenerated reproducibly.
+- Clamping factor activity at 1: that would hide the antifibrinolytic effect on bleeding
+  entirely.
+
+**Cost.** Heparin given with tranexamic acid nets on one effect, so its aPTT reads shorter than
+heparin alone (section 22 of the limitations).
+
+## ADR-061 — No effect target may be silently dead
+
+The audit found twelve effect targets that data or code wrote and nothing read. That was the
+trap CLAUDE.md had warned of, and every test still passed. Atorvastatin and allopurinol, whose
+only effects are on such targets, did nothing at all. Thyroxine's metabolic effect was described
+as slow when it was absent.
+
+**The decision.**
+- `src/data/notModelled.json` lists each such target with a plain label and a one-sentence reason
+  (what the model lacks), with no numbers.
+- `tests/sim/effect-targets.test.ts` reads the source text and the data files. It fails when a
+  target is written but neither read nor listed, when a listed target is in fact read (so the
+  list cannot go stale), and when a registry target is none of these.
+- The drug page shows "Not simulated in this model: <label>. <reason>" for each of a drug's
+  effects on a listed target.
+- `resp.cough` was made live instead of listed. It is a display signal of the anatomy deriver,
+  shown on the larynx and the tracheal mucosa, because a cough is a sign the body visibly gives.
+
+**Rejected.**
+- Wiring each target with a plausible gain: that breaks the first rule, which forbids an
+  invented number.
+- Deleting the writes: they live in generated data, and a drug's receptor pharmacology is worth
+  showing even where its downstream effect is absent.
+- A runtime read-tracker: it cannot prove a read that happens only in a rare state, and a static
+  scan sees every literal reader.

@@ -79,6 +79,13 @@
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
   animation: popIn 140ms var(--ease-out, ease-out) both;
+  /* SEVEN ROWS (7 x 48 px plus padding, about 360 px) are taller than the free space above the
+     chip on a short phone (360 x 740 with the HUD folded in). The popover therefore scrolls
+     inside its own bounds rather than running off the top: the room below it is the measured
+     bottom bar, the chip and two gaps, and 130 px is kept clear for the HUD (a display choice). */
+  max-height: calc(100dvh - var(--corpus-bar-actual, var(--corpus-bar-h)) - 44px - 16px - 130px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .row {
@@ -206,4 +213,23 @@
 /* The panels menu is modal and opens upward over this corner, at every width. */
 :global([data-menu='open']) .layers {
   display: none;
+}
+
+/*
+ * SHORT LANDSCAPE (a phone on its side, 844 x 390): THE CHIP STANDS BESIDE THE MENU CHIP. Above the
+ * bar there is no free corner on so short a screen: the HUD's detail rows (CO, SV, EDV, CVP, CPP)
+ * reach down to about 250 px and the chip, translucent by design, was painted over them so that
+ * "CVP" and "43" printed through the word "Layers" (the checker's TEXTHIT, 844 x 390 with touch).
+ * In the dock's own row, to the right of the 46 px menu chip and its 10 px gap, the corner is free
+ * at every height. --corpus-dock-bottom is measured in App.tsx. A layout choice, not a measured value.
+ */
+@media (max-height: 560px) and (min-width: 721px) {
+  .layers {
+    left: calc(var(--inset-hud) + 46px + 10px);
+    bottom: var(--corpus-dock-bottom, 8px);
+    /* Above the bottom bar (z-index 45, app.module.css): the chip now stands inside the bar's
+       box, and the full-width dock nav, though it takes no pointer events, is painted over a
+       chip beneath it (the checker's COVERED, 5 of 5 points, 844 x 390). */
+    z-index: 46;
+  }
 }

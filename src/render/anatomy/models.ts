@@ -38,6 +38,7 @@ import { backMuscles } from './shells/back_muscles';
 import { shoulderArmMuscles } from './shells/shoulder_arm_muscles';
 import { hipThighMuscles } from './shells/hip_thigh_muscles';
 import { pelvicFloorMuscles } from './shells/pelvic_floor_muscles';
+import { pelvicFloorMusclesFemale } from './shells/pelvic_floor_muscles_female';
 import { lowerLimbBones } from './shells/lower_limb_bones';
 
 /**
@@ -638,11 +639,15 @@ function intestineSmall(): THREE.BufferGeometry {
   );
 }
 
-/** The appendix, body coordinates, off the base of the caecum. */
+/**
+ * The appendix, body coordinates, off the lower pole of the caecum. It hangs from the caecum's first
+ * authored point in organs.json (giCentrelines 'caecum'), 0.3 mm in x short of it and 12 mm behind it in z, so
+ * its base lies inside the caecal wall; when the caecum is moved this path has to move with it.
+ */
 export const APPENDIX_PATH: [number, number, number][] = [
-  [0.074, -0.134, -0.012],
-  [0.064, -0.15, -0.006],
-  [0.058, -0.168, -0.002],
+  [0.0469, -0.0848, 0.0267],
+  [0.0389, -0.0988, 0.0187],
+  [0.0309, -0.1148, 0.0127],
 ];
 
 function intestineLarge(): THREE.BufferGeometry {
@@ -653,11 +658,11 @@ function intestineLarge(): THREE.BufferGeometry {
   // widening again at the rectal ampulla and closing at the anal canal.
   const calibreAt: number[] = [];
   const table: Record<string, number> = {
-    caecum: 0.0235,
-    colon_ascending: 0.021,
+    caecum: 0.0205,
+    colon_ascending: 0.0185,
     colon_transverse: 0.019,
-    colon_descending: 0.0165,
-    colon_sigmoid: 0.0145,
+    colon_descending: 0.0145,
+    colon_sigmoid: 0.013,
     rectum: 0.018,
   };
   for (const s of segments) {
@@ -1115,6 +1120,7 @@ const BUILDERS: Record<string, (params: ModelParams) => THREE.BufferGeometry> = 
   shoulder_arm_muscles: shoulderArmMuscles,
   hip_thigh_muscles: hipThighMuscles,
   pelvic_floor_muscles: pelvicFloorMuscles,
+  pelvic_floor_muscles_female: pelvicFloorMusclesFemale,
 };
 
 export function modelNames(): string[] {

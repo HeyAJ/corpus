@@ -92,6 +92,17 @@
       ]
     },
     {
+      "id": "pelvic_floor_muscles_female",
+      "triangles": 9588,
+      "budget": 10000,
+      "boundingRadius_m": 0.10442,
+      "worldCentre_m": [
+        0,
+        -0.2581,
+        -0.0039
+      ]
+    },
+    {
       "id": "trachea",
       "triangles": 9484,
       "budget": 11000,
@@ -161,11 +172,11 @@
       "id": "intestine_large",
       "triangles": 7480,
       "budget": 9000,
-      "boundingRadius_m": 0.16384,
+      "boundingRadius_m": 0.16135,
       "worldCentre_m": [
-        0.002,
-        -0.1432,
-        0.0024
+        0.0001,
+        -0.1422,
+        0.0087
       ]
     },
     {
@@ -249,11 +260,11 @@
       "id": "intestine_small",
       "triangles": 6840,
       "budget": 9000,
-      "boundingRadius_m": 0.0981,
+      "boundingRadius_m": 0.08786,
       "worldCentre_m": [
-        0.0002,
-        -0.086,
-        0.0007
+        -0.0003,
+        -0.0839,
+        0.0026
       ]
     },
     {
