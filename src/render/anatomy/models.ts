@@ -312,16 +312,22 @@ function spinalCord(): THREE.BufferGeometry {
 function thyroid(): THREE.BufferGeometry {
   const field = smoothUnion(
     0.004,
-    ellipsoid([0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
-    ellipsoid([-0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
-    // Isthmus, across the FRONT of the trachea. MOVED 4 MM FORWARD IN AUDIT ROUND 3 (hn): at z 0.006 its
+    // LOBES MOVED OUT 1.5 MM AND NARROWED 1.5 MM ON THE MEDIAL SIDE IN AUDIT ROUND 3 (hn): centre x 0.0165
+    // to 0.0185 and rx 0.009 to 0.0075 move the lateral edge 0.5 mm out (0.0255 to 0.026) and the medial edge
+    // from 0.0075 to 0.011, because the audit found the lobes 2.6 to 3.1 mm into the trachea (radius
+    // 0.0098) at scene y 0.326 to 0.332. Gray's 42nd: each lobe lies against the side of the trachea and
+    // larynx, so the medial face now rests on the tracheal wall instead of inside it. The atlas
+    // (atlas/thyroid.parts.ts LOBE_X) moved with it. A drawing choice, not a measurement.
+    ellipsoid([0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
+    ellipsoid([-0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
+    // Isthmus, across the FRONT of the trachea. MOVED 5 MM FORWARD IN AUDIT ROUND 3 (hn): at z 0.006 its
     // back face was 4.3 mm inside the tracheal wall at scene y 0.3186 (the trachea's front wall is at
     // z 0.0117 there: centreline z 0.0019 plus radius 0.0098). Gray's 42nd: the isthmus lies over the
     // second to fourth tracheal rings, ANTERIOR to them, so its back face now rests on the wall
-    // (z 0.0115, a display choice that leaves the ring ridges, 1.1 mm deep, touching).
-    capsule([-0.012, -0.008, 0.010], [0.012, -0.008, 0.010], 0.0045),
+    // (z 0.0125 after the smooth union's blend, a display choice; the 1.1 mm ring ridges stay clear).
+    capsule([-0.012, -0.008, 0.011], [0.012, -0.008, 0.011], 0.0045),
   );
-  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.016], { cell: 0.0018 });
+  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.018], { cell: 0.0018 });
 }
 
 /* ----------------------------------------------------------------- thymus */
@@ -329,8 +335,8 @@ function thyroid(): THREE.BufferGeometry {
 function thymus(): THREE.BufferGeometry {
   const lobes = smoothUnion(
     0.006,
-    ellipsoid([0.011, 0.002, 0], [0.013, 0.03, 0.0065]),
-    ellipsoid([-0.011, -0.002, 0], [0.013, 0.03, 0.0065]),
+    ellipsoid([0.011, 0.0095, 0.003], [0.013, 0.027, 0.0065]),
+    ellipsoid([-0.011, 0.0055, 0.003], [0.013, 0.027, 0.0065]),
   );
   const field = displacedNear(lobes, (x, y, z) => 0.0011 * fbm(x, y, z, 210, 2), 0.006);
   return polygonise(field, [-0.026, -0.034, -0.009], [0.026, 0.034, 0.009], { cell: 0.0022 });
@@ -948,22 +954,86 @@ function intestineLarge(): THREE.BufferGeometry {
 
 /* ---------------------------------------------------------------- bladder */
 
+/**
+ * THE BLADDER'S FLOOR RESTS ON THE PROSTATE, IT DOES NOT SINK INTO IT (round 3, agent pv).
+ *
+ * WHAT WAS WRONG. The ellipsoid's floor lay 7 mm below the top of the prostate gland and the neck capsule ran 17 mm on down
+ * through it, so the audit measured the bladder 13.0 mm inside the prostate and the prostate 10.3 mm inside the bladder.
+ * Gray's (GRAYS42, male bladder and prostate): the base of the prostate is applied to the neck of the bladder, the bladder
+ * rests on the gland, and only the urethra passes between them, entering the base of the gland. So the two shells must touch
+ * and not interpenetrate, except for a short collar at the neck.
+ *
+ * WHY THE FLOOR IS WARPED AND NOT THE PROSTATE MOVED. The prostate's gland ellipsoid is copied by hand into the male pelvic
+ * floor (shells/pelvic_floor_muscles.ts `maleOrganSd`) and the penis hangs from it, so moving or shrinking it moves other
+ * organs' clearances. The bladder's top, on which the uterus rests (BLADDER_TOP_Y in pelvicUterus.ts, asserted by
+ * tests/render/pregnancy-displacement.test.ts), is above y = 0 and is therefore untouched by a warp of the lower half.
+ *
+ * THE WARP. A monotone map of the bladder's own height, y -> `bladderFloorWarp(y)`, applied to the shell here and to every
+ * interior part in atlas/bladder.parts.ts so the wall, trigone and orifices still lie inside the shell:
+ *  - above the equator nothing changes;
+ *  - from the equator down to `FLOOR_FROM` (the old floor, 30 mm below the centre) heights are scaled by `FLOOR_SCALE`, so the
+ *    floor now lies at `FLOOR_TO` = -0.0225 m, 0.5 mm above the top of the prostate gland (-0.226 + 0.015 - -0.188 = -0.023 in
+ *    this frame, from the authored positions and the gland's 15 mm half-height). Both bodies are shortened: the bladder has no
+ *    sex parameter, and a floor 7 mm higher in the female is only more clearance for the vagina and pelvic floor;
+ *  - below the old floor, the neck and the first of the urethra are carried down at `NECK_SCALE` of their old length, so the
+ *    collar enters the base of the gland by about 4 mm: the allowed junction, the urethra passing into the prostate.
+ * Every number here is a DISPLAY choice that makes the two organs touch; none is a measured anatomical dimension. The cost, stated
+ * plainly: the model's bladder is about a fifth lower in volume than it was. (The fluid meshes and the 500 mL label are display
+ * and are unchanged.)
+ */
+export const FLOOR_FROM = -0.03;
+export const FLOOR_TO = -0.0225;
+export const FLOOR_SCALE = FLOOR_TO / FLOOR_FROM;
+export const NECK_SCALE = 0.3;
+
+/** Old bladder-frame height to the new one. Continuous and strictly increasing. */
+export function bladderFloorWarp(y: number): number {
+  if (y >= 0) return y;
+  if (y >= FLOOR_FROM) return y * FLOOR_SCALE;
+  return FLOOR_TO + (y - FLOOR_FROM) * NECK_SCALE;
+}
+
+function bladderFloorUnwarp(y: number): number {
+  if (y >= 0) return y;
+  if (y >= FLOOR_TO) return y / FLOOR_SCALE;
+  return FLOOR_FROM + (y - FLOOR_TO) / NECK_SCALE;
+}
+
 function bladder(): THREE.BufferGeometry {
-  const field = smoothUnion(
+  const original = smoothUnion(
     0.006,
     ellipsoid([0, 0, 0], [0.036, 0.03, 0.033]),
     capsule([0, 0.022, 0.02], [0, 0.036, 0.03], 0.006, 0.002), // apex, toward the umbilicus
     capsule([0, -0.026, -0.004], [0, -0.04, -0.004], 0.008, 0.005), // neck and first of the urethra
   );
+  const field: Sdf = (x, y, z) => original(x, bladderFloorUnwarp(y), z);
   return polygonise(field, [-0.04, -0.046, -0.037], [0.04, 0.04, 0.037], { cell: 0.003 });
 }
 
 /* ------------------------------------------------------- male reproductive */
 
+/**
+ * THE AMPULLAE LEAN BACK, BEHIND THE BLADDER, NOT INTO IT (round 3, agent pv). The upper ends of the two ampullae were drawn at
+ * z -0.020, which in the bladder's frame is 7 mm inside its back wall, so with the floor settled onto the gland (see
+ * `bladderFloorWarp`) the audit still read the prostate 5.4 mm inside the bladder, all of it these two tips. Gray's
+ * (GRAYS42, male pelvis): the ampullae and the seminal vesicles lie on the POSTERIOR surface of the bladder, between it and the
+ * rectum, and do not enter it. The tips are therefore carried 10.5 mm further back along the same line, leaving the base (which
+ * joins the gland) and the point where the vas deferens meets the ampulla (about z -0.011 to -0.016 in this frame) where they
+ * were. A DISPLAY choice of the lean; atlas/prostate.parts.ts `ampullaPath` carries the same tip (keep them equal by hand).
+ */
+export const AMPULLA_TIP_Z = -0.0305;
+/**
+ * The seminal vesicles lean back by the same logic: their inner ends (base, where they join the gland) and their tips are drawn
+ * 2.5 mm and 4 mm further back than before (-0.014 and -0.024), because the bladder's back wall still cut the upper rim of the
+ * base by about 1 mm after the ampullae were moved. Display choices; atlas/prostate.parts.ts uses the same two numbers.
+ */
+export const VESICLE_BASE_Z = -0.0165;
+export const VESICLE_TIP_Z = -0.028;
+
 function prostate(): THREE.BufferGeometry {
   const vesicle = (s: number): Sdf =>
     displacedNear(
-      capsule([s * 0.006, 0.014, -0.014], [s * 0.03, 0.03, -0.024], 0.0055, 0.0065),
+      capsule([s * 0.006, 0.014, VESICLE_BASE_Z], [s * 0.03, 0.03, VESICLE_TIP_Z], 0.0055, 0.0065),
       (x, y, z) => 0.0011 * fbm(x, y, z, 260, 2),
       0.006,
     );
@@ -972,8 +1042,8 @@ function prostate(): THREE.BufferGeometry {
     ellipsoid([0, 0, 0], [0.02, 0.015, 0.014]),
     vesicle(1),
     vesicle(-1),
-    capsule([0.004, 0.014, -0.012], [0.012, 0.034, -0.02], 0.003), // ampulla of the vas deferens
-    capsule([-0.004, 0.014, -0.012], [-0.012, 0.034, -0.02], 0.003),
+    capsule([0.004, 0.014, -0.012], [0.012, 0.034, AMPULLA_TIP_Z], 0.003), // ampulla of the vas deferens
+    capsule([-0.004, 0.014, -0.012], [-0.012, 0.034, AMPULLA_TIP_Z], 0.003),
   );
   return polygonise(field, [-0.04, -0.018, -0.034], [0.04, 0.04, 0.017], { cell: 0.002 });
 }

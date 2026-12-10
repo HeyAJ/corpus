@@ -43,7 +43,16 @@ const FOLLICLE = { colloid: 0.0014, cellRing: 0.0019, cell: 0.00048, membrane: 0
 /** Where the three schematic follicles sit relative to a lobe's centre (x is mirrored per side). */
 const FOLLICLE_SITES: readonly V3[] = [[0, -0.0075, 0], [0.0006, 0, 0], [0, 0.0075, 0]];
 
-const LOBE_C = (s: number): V3 => [s * 0.0165, 0.004, -0.004];
+/**
+ * The lobe centre's x. MOVED OUT FROM 0.0165 TO 0.0185 IN AUDIT ROUND 3 (hn) with the shell
+ * (models.ts thyroid): the lobes' medial faces were 2.6 to 3.1 mm inside the trachea, and Gray's
+ * puts each lobe against the side of the trachea, not in it. Everything drawn inside a lobe
+ * (vessels, parathyroids, follicles) is shifted by `LOBE_DX` so it keeps its place in the lobe. A
+ * drawing choice, not a measurement.
+ */
+const LOBE_X = 0.0185;
+const LOBE_DX = LOBE_X - 0.0165;
+const LOBE_C = (s: number): V3 => [s * LOBE_X, 0.004, -0.004];
 
 /** A solid bead: a low-poly sphere, scaled and moved. Indexed, with normals, like polygonise output. */
 function bead(c: V3, r: V3, w: number, h: number): THREE.BufferGeometry {
@@ -65,7 +74,7 @@ function scatter(s: number, n: number, rad: number, frac: number, seed: number, 
       x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1;
       if (x * x + y * y + z * z <= 1) break;
     }
-    parts.push(bead([c[0] + x * 0.0068 * frac, c[1] + yBias * 0.0188 + y * 0.0188 * frac * (yBias ? 0.35 : 1), c[2] + z * 0.0062 * frac], [rad, rad, rad], w, h));
+    parts.push(bead([c[0] + x * 0.0057 * frac, c[1] + yBias * 0.0188 + y * 0.0188 * frac * (yBias ? 0.35 : 1), c[2] + z * 0.0062 * frac], [rad, rad, rad], w, h));
   }
   return mergeParts(parts);
 }
@@ -75,26 +84,26 @@ const tube = (pts: V3[], r: number) => tubeAlong(pts, () => r, { tubular: 14, ra
 /** Vessel centrelines for one side (s = +1 patient's right). Exported for the flows. */
 export function thyroidPaths(s: number): { superior: V3[]; inferior: V3[]; vSuperior: V3[]; vMiddle: V3[]; vInferior: V3[] } {
   return {
-    superior: [[s * 0.0155, 0.0235, -0.003], [s * 0.015, 0.016, 0.001], [s * 0.014, 0.008, 0.0025], [s * 0.0125, 0.002, 0.0028]],
-    inferior: [[s * 0.0185, -0.0155, -0.007], [s * 0.017, -0.008, -0.0075], [s * 0.0165, -0.006, -0.0075], [s * 0.015, 0.002, -0.0075]],
-    vSuperior: [[s * 0.0185, 0.0, 0.003], [s * 0.02, 0.012, 0.001], [s * 0.0185, 0.0235, -0.002]],
-    vMiddle: [[s * 0.02, 0.0, 0.0], [s * 0.0245, -0.002, -0.001]],
-    vInferior: [[s * 0.017, -0.002, 0.0025], [s * 0.0166, -0.01, 0.001], [s * 0.016, -0.0165, -0.002]],
+    superior: [[s * (0.0155 + LOBE_DX), 0.0235, -0.003], [s * (0.015 + LOBE_DX), 0.016, 0.001], [s * (0.014 + LOBE_DX), 0.008, 0.0025], [s * (0.0125 + LOBE_DX), 0.002, 0.0028]],
+    inferior: [[s * (0.0185 + LOBE_DX), -0.0155, -0.007], [s * (0.017 + LOBE_DX), -0.008, -0.0075], [s * (0.0165 + LOBE_DX), -0.006, -0.0075], [s * (0.015 + LOBE_DX), 0.002, -0.0075]],
+    vSuperior: [[s * (0.0185 + LOBE_DX), 0.0, 0.003], [s * (0.02 + LOBE_DX), 0.012, 0.001], [s * (0.0185 + LOBE_DX), 0.0235, -0.002]],
+    vMiddle: [[s * (0.02 + LOBE_DX), 0.0, 0.0], [s * (0.0245 + LOBE_DX), -0.002, -0.001]],
+    vInferior: [[s * (0.017 + LOBE_DX), -0.002, 0.0025], [s * (0.0166 + LOBE_DX), -0.01, 0.001], [s * (0.016 + LOBE_DX), -0.0165, -0.002]],
   };
 }
 
 export const parts: PartBuilder = () => {
   const lobeField = (s: number, rx: number, ry: number, rz: number) => ellipsoid(LOBE_C(s), [rx, ry, rz]);
-  const box = (m: number): [V3, V3] => [[-0.028 + m, -0.02 + m, -0.014 + m], [0.028 - m, 0.028 - m, 0.016 - m]];
+  const box = (m: number): [V3, V3] => [[-0.028 + m, -0.02 + m, -0.014 + m], [0.028 - m, 0.028 - m, 0.018 - m]];
   const [bmin, bmax] = box(0);
   const cell = 0.0014;
-  const isthmusRod = capsule([-0.011, -0.008, 0.010], [0.011, -0.008, 0.010], 0.003);
+  const isthmusRod = capsule([-0.011, -0.008, 0.011], [0.011, -0.008, 0.011], 0.003);
 
   const capsuleField = smoothUnion(
     0.004,
-    lobeField(1, 0.008, 0.0205, 0.0073),
-    lobeField(-1, 0.008, 0.0205, 0.0073),
-    capsule([-0.012, -0.008, 0.010], [0.012, -0.008, 0.010], 0.0036),
+    lobeField(1, 0.0066, 0.0205, 0.0073),
+    lobeField(-1, 0.0066, 0.0205, 0.0073),
+    capsule([-0.012, -0.008, 0.011], [0.012, -0.008, 0.011], 0.0036),
   );
 
   const arteries: THREE.BufferGeometry[] = [];
@@ -105,8 +114,8 @@ export const parts: PartBuilder = () => {
     arteries.push(tube(p.superior, 0.0007), tube(p.inferior, 0.0007));
     veins.push(tube(p.vSuperior, 0.0008), tube(p.vMiddle, 0.0007), tube(p.vInferior, 0.0008));
     // Superior and inferior parathyroid on the back of each lobe.
-    parathyroids.push(bead([s * 0.015, 0.008, -0.0098], [0.002, 0.0018, 0.001], 8, 6));
-    parathyroids.push(bead([s * 0.015, -0.006, -0.0098], [0.002, 0.0018, 0.001], 8, 6));
+    parathyroids.push(bead([s * (0.015 + LOBE_DX), 0.008, -0.0098], [0.002, 0.0018, 0.001], 8, 6));
+    parathyroids.push(bead([s * (0.015 + LOBE_DX), -0.006, -0.0098], [0.002, 0.0018, 0.001], 8, 6));
   }
 
   const sites: V3[] = [];
@@ -133,7 +142,7 @@ export const parts: PartBuilder = () => {
   // The four parathyroids again, smaller, split into the upper and lower pair, plus their cells.
   const glands: { c: V3; upper: boolean }[] = [];
   for (const s of [1, -1]) {
-    glands.push({ c: [s * 0.015, 0.008, -0.0098], upper: true }, { c: [s * 0.015, -0.006, -0.0098], upper: false });
+    glands.push({ c: [s * (0.015 + LOBE_DX), 0.008, -0.0098], upper: true }, { c: [s * (0.015 + LOBE_DX), -0.006, -0.0098], upper: false });
   }
   const GLAND_R: V3 = [0.0016, 0.00145, 0.0008];
   const cellDirs = fibonacciSphere(11);
@@ -147,9 +156,9 @@ export const parts: PartBuilder = () => {
   }
 
   return [
-    { id: 'right_lobe', geometry: polygonise(lobeField(1, 0.0068, 0.0188, 0.0062), bmin, bmax, { cell }) },
-    { id: 'left_lobe', geometry: polygonise(lobeField(-1, 0.0068, 0.0188, 0.0062), bmin, bmax, { cell }) },
-    { id: 'isthmus', geometry: polygonise(isthmusRod, [-0.015, -0.014, 0.004], [0.015, -0.002, 0.016], { cell: 0.001 }) },
+    { id: 'right_lobe', geometry: polygonise(lobeField(1, 0.0057, 0.0188, 0.0062), bmin, bmax, { cell }) },
+    { id: 'left_lobe', geometry: polygonise(lobeField(-1, 0.0057, 0.0188, 0.0062), bmin, bmax, { cell }) },
+    { id: 'isthmus', geometry: polygonise(isthmusRod, [-0.015, -0.014, 0.004], [0.015, -0.002, 0.018], { cell: 0.001 }) },
     { id: 'follicles', geometry: mergeParts([scatter(1, 46, 0.0009, 0.72, 11, 0, 6, 4), scatter(-1, 46, 0.0009, 0.72, 23, 0, 6, 4)]) },
     { id: 'c_cells', geometry: mergeParts([scatter(1, 12, 0.0005, 0.7, 37, 0.3, 5, 3), scatter(-1, 12, 0.0005, 0.7, 41, 0.3, 5, 3)]) },
     { id: 'capsule', geometry: polygonise(capsuleField, bmin, bmax, { cell }) },
@@ -159,7 +168,7 @@ export const parts: PartBuilder = () => {
     // Level 1 again: the variable pyramidal lobe, rising from the isthmus beside the midline.
     {
       id: 'pyramidal_lobe',
-      geometry: tubeAlong([[0.003, -0.006, 0.010], [0.0032, 0.003, 0.0098], [0.0026, 0.012, 0.009]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
+      geometry: tubeAlong([[0.003, -0.006, 0.011], [0.0032, 0.003, 0.0108], [0.0026, 0.012, 0.010]], (t) => 0.0018 - 0.0011 * t, { tubular: 16, radial: 8 }),
     },
     // Children of `follicles`.
     { id: 'follicular_cells', geometry: beadsOf(cells, FOLLICLE.cell, 5, 3) },

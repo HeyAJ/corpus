@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PartBuilder } from '../parts';
 import { mulberry32 } from '../noise';
 import { ovals } from './kidney.parts';
+import { AMPULLA_TIP_Z, VESICLE_BASE_Z, VESICLE_TIP_Z } from '../models';
 import { capsule, chain, ellipsoid, halfSpace, intersect, mergeParts, polygonise, subtract, tubeAlong, union, type Sdf, type V3 } from '../sdf';
 
 /**
@@ -56,8 +57,8 @@ const COLLICULUS: V3 = [0, -0.0015, 0.0021];
 /** One ampulla of the vas deferens, from the top toward the gland, patient-side `s`. */
 export function ampullaPath(s: number): V3[] {
   return [
-    [s * 0.0115, 0.033, -0.0195],
-    [s * 0.0075, 0.022, -0.0155],
+    [s * 0.0115, 0.033, AMPULLA_TIP_Z + 0.0008],
+    [s * 0.0075, 0.022, -0.0198],
     [s * 0.0045, 0.0115, -0.0112],
   ];
 }
@@ -79,8 +80,8 @@ export function emissionPath(s: number): V3[] {
 
 /** The coiled lumen of a seminal vesicle, from its blind tip to its base. */
 function vesicleCoil(s: number): V3[] {
-  const a = new THREE.Vector3(s * 0.03, 0.03, -0.024);
-  const b = new THREE.Vector3(s * 0.006, 0.014, -0.014);
+  const a = new THREE.Vector3(s * 0.03, 0.03, VESICLE_TIP_Z);
+  const b = new THREE.Vector3(s * 0.006, 0.014, VESICLE_BASE_Z);
   const dir = new THREE.Vector3().subVectors(b, a).normalize();
   const e1 = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1)).normalize();
   const e2 = new THREE.Vector3().crossVectors(dir, e1).normalize();
@@ -128,10 +129,10 @@ export const parts: PartBuilder = () => {
   });
 
   // Seminal vesicles: glass sacs, 1.2 mm inside the shell's own, each holding a coiled lumen.
-  const vesicle = (s: number): Sdf => capsule([s * 0.006, 0.014, -0.014], [s * 0.03, 0.03, -0.024], 0.0042, 0.005);
+  const vesicle = (s: number): Sdf => capsule([s * 0.006, 0.014, VESICLE_BASE_Z], [s * 0.03, 0.03, VESICLE_TIP_Z], 0.0042, 0.005);
   out.push({
     id: 'seminal_vesicles',
-    geometry: polygonise(union(vesicle(1), vesicle(-1)), [-0.036, 0.009, -0.03], [0.036, 0.036, -0.0178], { cell: 0.0015 }),
+    geometry: polygonise(union(vesicle(1), vesicle(-1)), [-0.036, 0.009, -0.034], [0.036, 0.036, -0.0178], { cell: 0.0015 }),
   });
   out.push({
     id: 'vesicle_lumen',
