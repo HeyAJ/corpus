@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SimSnapshot } from '../../bridge/types';
 import { organDef, warpPoint } from '../anatomy/layout';
 import { breastDrape } from '../anatomy/paths';
+import { displaceWith, prepareField, uterusFieldBody } from '../anatomy/pregnancyDisplacement';
 
 /**
  * THE HORMONE-TRAFFIC OVERLAY.
@@ -239,6 +240,8 @@ export class HormoneTraffic {
   private ringHormone: number[] = [];
 
   private bodyKey = '';
+  /** The gestational week the anchors are placed for (0 when not pregnant). */
+  private anchorWeek = 0;
   private haveSnapshot = false;
   private readonly anchors = new Map<string, THREE.Vector3>();
 
@@ -363,7 +366,7 @@ export class HormoneTraffic {
 
   /* -------------------------------------------------------------------------- anchors */
 
-  private rebuildAnchors(female: boolean, pregnant: boolean): void {
+  private rebuildAnchors(female: boolean, pregnant: boolean, weeks: number, restartFlights: boolean): void {
     const a = this.anchors;
     a.clear();
     const raw = (id: string, ox = 0, oy = 0, oz = 0) => {
@@ -415,6 +418,24 @@ export class HormoneTraffic {
       a.set('prostate', raw('prostate'));
     }
 
+    // THE PREGNANCY FIELD. The glands, organs and vessels these arcs start and end at are moved by
+    // the same map as the organs (pregnancyDisplacement.ts), so a hormone arc still reaches the
+    // organ it names after the uterus has pushed the abdomen aside. The uterus anchor is the
+    // thing that pushes, so it stays; everything else goes through the field. Not pregnant: the
+    // anchors are exactly what they were.
+    const body = pregnant && weeks >= 6 ? uterusFieldBody(weeks) : null;
+    const field = body ? prepareField(weeks, body) : null;
+    if (field) {
+      const d: [number, number, number] = [0, 0, 0];
+      for (const [key, p] of a) {
+        if (key === 'uterus') continue;
+        displaceWith(field, p.x, p.y, p.z, d);
+        p.x += d[0];
+        p.y += d[1];
+        p.z += d[2];
+      }
+    }
+
     for (let h = 0; h < DEFS.length; h++) {
       this.srcPos[h] = this.pack(DEFS[h].src(female, pregnant));
       this.tgtPos[h] = this.pack(DEFS[h].tgt(female, pregnant));
@@ -443,7 +464,9 @@ export class HormoneTraffic {
     this.ringHormone.length = n;
 
     this.buildLines();
-    // Restart every flight so none points at a position that no longer exists.
+    // Restart every flight so none points at a position that no longer exists. A change of week
+    // alone only moves the anchors (the arcs keep their number), so the droplets keep flying.
+    if (!restartFlights) return;
     for (const f of this.flights) {
       f.alive = false;
       f.u = f.rand;
@@ -521,10 +544,15 @@ export class HormoneTraffic {
     const female = s.reproductive.sex === 'female';
     const pregnant = female && s.reproductive.pregnancy.pregnant;
     const key = `${female ? 'f' : 'm'}${pregnant ? 'p' : ''}`;
+    const weeks = pregnant ? Math.max(0, Math.round(s.reproductive.pregnancy.gestationWeeks)) : 0;
     if (key !== this.bodyKey) {
       this.bodyKey = key;
+      this.anchorWeek = weeks;
       this.refFirst.clear();
-      this.rebuildAnchors(female, pregnant);
+      this.rebuildAnchors(female, pregnant, weeks, true);
+    } else if (weeks !== this.anchorWeek) {
+      this.anchorWeek = weeks;
+      this.rebuildAnchors(female, pregnant, weeks, false);
     }
 
     const byId = new Map<string, { level: number; unit: string; refHigh: number }>();

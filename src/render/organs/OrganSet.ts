@@ -132,6 +132,8 @@ const WHITE = new THREE.Color(0xffffff);
  * heart (the worst case) and are drawing choices.
  */
 const IDENTITY = new THREE.Matrix4();
+/** Main-thread milliseconds one frame may spend rewriting displaced structures after a week change. A cost choice. */
+const DISPLACE_BUDGET_MS = 2.5;
 const RECEDE_DENSITY = 0.22;
 
 /**
@@ -712,9 +714,13 @@ export class OrganSet {
     } else {
       const o = h.basePosition;
       const rot = this.rotationOf(h);
-      displaceArray(field, base, live, [o.x, o.y, o.z], rot ? rot.elements : null);
-      h.displacedLive = true;
+      const moved = displaceArray(field, base, live, [o.x, o.y, o.z], rot ? rot.elements : null);
       h.displacedWeek = week;
+      // The bounding sphere of a long structure (a muscle that runs head to pelvis, the trachea)
+      // reaches into the push although no vertex of it does: nothing was written that differs from
+      // the base, so there are no normals or bounds to refresh either.
+      if (moved === 0 && !h.displacedLive) return false;
+      h.displacedLive = moved > 0;
     }
     position.needsUpdate = true;
     if (h.geometry.index) h.geometry.computeVertexNormals();
@@ -807,14 +813,18 @@ export class OrganSet {
 
   /** Advance the state tweens, the fade-in and the activity tint. `dtMs` is real time. */
   update(dtMs: number): void {
-    // At most two displaced organs per frame: see `displaceQueue`.
-    // Only a structure that is actually rewritten counts against the budget: the ones far from the
-    // uterus are settled without a loop (see `displace`).
-    let budget = 2;
+    // The queue is worked off against a TIME budget, not a count: a heart or a lung (7,000 vertices
+    // and their normals) costs about 3 ms and a kidney a fraction of that, and a week change of the
+    // time-lapse queues up to some thirty structures (a median of about 12 ms in all, 29 ms at
+    // worst, measured with the muscle layer on). Each frame takes at least one and stops once it has
+    // spent DISPLACE_BUDGET_MS, so the cost is spread over frames and never lands on one. Only a
+    // structure that is actually rewritten costs anything: the ones far from the uterus are settled
+    // without a loop (see `displace`).
+    const started = performance.now();
     for (const h of this.displaceQueue) {
       this.displaceQueue.delete(h);
-      if (h.displacedWeek !== this.currentWeek() && this.displace(h)) budget--;
-      if (budget <= 0) break;
+      if (h.displacedWeek !== this.currentWeek()) this.displace(h);
+      if (performance.now() - started >= DISPLACE_BUDGET_MS) break;
     }
     const activityBlend = 1 - Math.exp(-dtMs / ACTIVITY_TAU_MS);
 

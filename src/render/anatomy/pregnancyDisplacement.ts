@@ -260,23 +260,76 @@ export function prepareField(weeks: number, body: UterusBody): PreparedField | n
   const fraction = pushFraction(weeks);
   if (fraction <= 0) return null;
   const [cx, cy, cz] = body.centre;
-  const [rx, ry, rz] = body.radii;
+  const [, ry, rz] = body.radii;
   const source: V3 = [cx, cy - SOURCE_LOW * ry, cz - SOURCE_BACK * rz];
   const qs: V3 = [0, -SOURCE_LOW, -SOURCE_BACK];
-  // The exit distance from an interior point never exceeds |s - c| + the longest semi-axis; the
-  // reach never exceeds REACH_SIDE times it plus the margin and the minimum room.
-  let farthest = Math.hypot(source[0] - cx, source[1] - cy, source[2] - cz) + Math.max(rx, ry, rz);
   // The neck is a second body the rays must clear; it only takes part when the source lies inside
-  // it, because the exit distance below is meaningless for a ray that starts outside the sphere.
+  // it, because the exit distance used in `displaceWith` is meaningless for a ray that starts
+  // outside the sphere.
   let neck: PreparedField['neck'] = null;
   if (body.neck) {
     const sd = Math.hypot(source[0] - body.neck.centre[0], source[1] - body.neck.centre[1], source[2] - body.neck.centre[2]);
-    if (sd < body.neck.radius) {
-      neck = body.neck;
-      farthest = Math.max(farthest, sd + body.neck.radius);
-    }
+    if (sd < body.neck.radius) neck = body.neck;
   }
-  return { fraction, centre: body.centre, radii: body.radii, source, qs, neck, maxReach: REACH_SIDE * farthest + DISPLAY_MARGIN_M + MIN_ROOM_M };
+  const f: PreparedField = { fraction, centre: body.centre, radii: body.radii, source, qs, neck, maxReach: 0 };
+  // An upper bound on how far from the source anything can move: the reach along 400 evenly spread
+  // directions, plus a tenth for the directions in between (the reach is smooth in the direction).
+  // A bound from the largest exit distance and the largest reach multiple would be 0.63 m at term
+  // and would put the head inside the push; the real reach is under half of that.
+  let widest = 0;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < 400; i++) {
+    const uy = 1 - (2 * (i + 0.5)) / 400;
+    const rr = Math.sqrt(Math.max(0, 1 - uy * uy));
+    const th = i * golden;
+    const r = reachAlong(f, rr * Math.cos(th), uy, rr * Math.sin(th));
+    if (r.dr > widest) widest = r.dr;
+  }
+  f.maxReach = 1.1 * widest;
+  return f;
+}
+
+/**
+ * The geometry of one ray from the source: how far the body extends along it (`t`), the cleared
+ * distance (`d0`), the room beyond it and the reach (`dr` = d0 + room). Shared by the field and by
+ * the bound on its reach, so they cannot disagree.
+ */
+function reachAlong(f: PreparedField, ux: number, uy: number, uz: number): { t: number; d0: number; room: number; dr: number } {
+  // Distance along the ray from the source to the ellipsoid: positive root of |q_s + t v| = 1.
+  const vx = ux / f.radii[0];
+  const vy = uy / f.radii[1];
+  const vz = uz / f.radii[2];
+  const qa = vx * vx + vy * vy + vz * vz;
+  const qb = 2 * (vx * f.qs[0] + vy * f.qs[1] + vz * f.qs[2]);
+  const qc = f.qs[0] * f.qs[0] + f.qs[1] * f.qs[1] + f.qs[2] * f.qs[2] - 1;
+  let t = (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
+  if (f.neck) {
+    // The same exit distance for the neck sphere; the push body is whichever reaches farther along
+    // this ray, so it is the union of the two (as seen from the source). Both are smooth in the
+    // direction, so the union has a crease where the two meet, which does not affect the map being
+    // one-to-one (it is still increasing along every ray).
+    const ex = f.source[0] - f.neck.centre[0];
+    const ey = f.source[1] - f.neck.centre[1];
+    const ez = f.source[2] - f.neck.centre[2];
+    const nb = ux * ex + uy * ey + uz * ez;
+    const nc = ex * ex + ey * ey + ez * ez - f.neck.radius * f.neck.radius;
+    const tn = -nb + Math.sqrt(nb * nb - nc);
+    if (tn > t) t = tn;
+  }
+  // How far the push reaches along this ray, as a multiple of t: full to the sides and forward,
+  // shorter straight up, shortest toward the back, down and out to the flanks.
+  const up = smooth01((uy - UP_FROM) / (UP_TO - UP_FROM));
+  const sideways = REACH_SIDE + (REACH_UP - REACH_SIDE) * up;
+  const reach =
+    1 +
+    (sideways - 1) *
+      smooth01((uz - BACK_FROM) / (BACK_TO - BACK_FROM)) *
+      smooth01((uy - DOWN_FROM) / (DOWN_TO - DOWN_FROM)) *
+      (1 - smooth01((Math.abs(ux) - LATERAL_FROM) / (LATERAL_TO - LATERAL_FROM)));
+  const margin = DISPLAY_MARGIN_M * smooth01(t / MARGIN_FULL_T_M);
+  const d0 = t + margin;
+  const room = t * (reach - 1) + MIN_ROOM_M;
+  return { t, d0, room, dr: d0 + room };
 }
 
 function smooth01(t: number): number {
@@ -300,36 +353,7 @@ export function displaceWith(f: PreparedField, x: number, y: number, z: number, 
   const ux = dx / d;
   const uy = dy / d;
   const uz = dz / d;
-  // Distance along the ray from the source to the ellipsoid: positive root of |q_s + t v| = 1.
-  const vx = ux / f.radii[0];
-  const vy = uy / f.radii[1];
-  const vz = uz / f.radii[2];
-  const qa = vx * vx + vy * vy + vz * vz;
-  const qb = 2 * (vx * f.qs[0] + vy * f.qs[1] + vz * f.qs[2]);
-  const qc = f.qs[0] * f.qs[0] + f.qs[1] * f.qs[1] + f.qs[2] * f.qs[2] - 1;
-  let t = (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
-  if (f.neck) {
-    // The same exit distance for the neck sphere; the push body is whichever reaches farther along
-    // this ray, so it is the union of the two (as seen from the source). Both are smooth in the
-    // direction, so the union has a crease where the two meet, which does not affect the map being
-    // one-to-one (it is still increasing along every ray).
-    const ex = f.source[0] - f.neck.centre[0];
-    const ey = f.source[1] - f.neck.centre[1];
-    const ez = f.source[2] - f.neck.centre[2];
-    const nb = ux * ex + uy * ey + uz * ez;
-    const nc = ex * ex + ey * ey + ez * ez - f.neck.radius * f.neck.radius;
-    const tn = -nb + Math.sqrt(nb * nb - nc);
-    if (tn > t) t = tn;
-  }
-  // How far the push reaches along this ray, as a multiple of t: full to the sides and forward,
-  // shorter straight up, and shortest toward the back.
-  const up = smooth01((uy - UP_FROM) / (UP_TO - UP_FROM));
-  const sideways = REACH_SIDE + (REACH_UP - REACH_SIDE) * up;
-  const reach = 1 + (sideways - 1) * smooth01((uz - BACK_FROM) / (BACK_TO - BACK_FROM)) * smooth01((uy - DOWN_FROM) / (DOWN_TO - DOWN_FROM)) * (1 - smooth01((Math.abs(ux) - LATERAL_FROM) / (LATERAL_TO - LATERAL_FROM)));
-  const margin = DISPLAY_MARGIN_M * smooth01(t / MARGIN_FULL_T_M);
-  const d0 = t + margin;
-  const room = t * (reach - 1) + MIN_ROOM_M;
-  const dr = d0 + room;
+  const { d0, room, dr } = reachAlong(f, ux, uy, uz);
   if (d >= dr) return;
   const g = d0 + room * Math.pow(d / dr, dr / room);
   const move = f.fraction * (g - d);
