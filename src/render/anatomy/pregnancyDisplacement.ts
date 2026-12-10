@@ -143,9 +143,13 @@ export const REACH_SIDE = 2.4;
  * The same, for a ray that points straight up. A DISPLAY choice, shorter than the side reach so that
  * the thorax is lifted less than the upper abdomen: the rib cage does not move, so a lung driven up
  * as far as the liver would be driven into the first ribs. It still has to leave the diaphragm and
- * the lung bases room to rise, which the cited 1.5 to 5 cm cross-check asks for.
+ * the lung bases room to rise, which the cited 1.5 to 5 cm cross-check asks for. History: 1.75
+ * lifted the dome of the diaphragm 14 mm at term, under the low end of that cross-check; 2.1 lifts it
+ * 28 mm (the liver's top 33 mm, the heart's base 14 mm, the top of the lungs and the heart not at all)
+ * and puts no lung into the rib cage and no new overlap over 0.5 mm anywhere but the liver's top
+ * 0.4 to 0.7 mm into the lowest ribs. Both numbers are the model's, not the literature's.
  */
-export const REACH_UP = 1.75;
+export const REACH_UP = 2.1;
 /** A ray's vertical component (u.y) at which the reach starts to fall from REACH_SIDE, and at which it has reached REACH_UP. A DISPLAY choice. */
 export const UP_FROM = 0.35;
 export const UP_TO = 0.92;
