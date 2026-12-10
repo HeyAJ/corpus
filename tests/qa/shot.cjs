@@ -77,9 +77,14 @@ function layoutInPage() {
     if (r.width * r.height >= 0.8 * innerWidth * innerHeight) continue;
     const c = clipTo(el, r, false);
     const pts = [[r.left + r.width / 2, r.top + r.height / 2]];
-    // The four corners, inset 3 px. A corner that falls outside a rounded control's own corner is
-    // not part of the control (the first run reported every pill button as covered because the
-    // point at its square corner belongs to the pill's parent), so it is not probed.
+    // The four corners, inset 3 px. A corner of a rounded or clipped control is not painted by the
+    // control, so the browser hands it to the control's PARENT (the first run reported every pill
+    // button and every first and last row of a rounded list as covered). A corner probe whose hit is
+    // an ancestor of the control is therefore skipped; only the centre probe may be answered by an
+    // ancestor, which does mean the control itself is not receiving taps. Anything else that is not
+    // the control or its descendant counts, at every probe.
+    // A corner probe is also skipped when it lies outside the control's own border radius: a pill's
+    // corner is bare stage (the canvas), and only the control's painted shape can be "covered".
     const cs0 = getComputedStyle(el);
     const rad = (v, full) => {
       const first = String(v).split(' ')[0];
@@ -91,34 +96,37 @@ function layoutInPage() {
       [rad(cs0.borderBottomRightRadius, r.width), rad(cs0.borderBottomRightRadius, r.height)],
       [rad(cs0.borderBottomLeftRadius, r.width), rad(cs0.borderBottomLeftRadius, r.height)],
     ];
-    const cornerInside = (k, x, y) => {
-      // CSS scales all radii down together when two on one side would overflow it.
-      const f = Math.min(1, r.width / Math.max(1e-6, radii[0][0] + radii[1][0]), r.width / Math.max(1e-6, radii[2][0] + radii[3][0]),
-        r.height / Math.max(1e-6, radii[0][1] + radii[3][1]), r.height / Math.max(1e-6, radii[1][1] + radii[2][1]));
+    // CSS scales every radius down by one factor when two on a side would overflow it.
+    const f = Math.min(1, r.width / Math.max(1e-6, radii[0][0] + radii[1][0]), r.width / Math.max(1e-6, radii[2][0] + radii[3][0]),
+      r.height / Math.max(1e-6, radii[0][1] + radii[3][1]), r.height / Math.max(1e-6, radii[1][1] + radii[2][1]));
+    const cornerPainted = (k, x, y) => {
       const rx = radii[k][0] * f;
       const ry = radii[k][1] * f;
       if (rx <= 0 || ry <= 0) return true;
-      const cx = k === 0 || k === 3 ? r.left + rx : r.right - rx;
-      const cy = k === 0 || k === 1 ? r.top + ry : r.bottom - ry;
-      const inCornerBox = (k === 0 || k === 3 ? x < cx : x > cx) && (k === 0 || k === 1 ? y < cy : y > cy);
-      if (!inCornerBox) return true;
+      const left = k === 0 || k === 3;
+      const top = k === 0 || k === 1;
+      const cx = left ? r.left + rx : r.right - rx;
+      const cy = top ? r.top + ry : r.bottom - ry;
+      if (!((left ? x < cx : x > cx) && (top ? y < cy : y > cy))) return true;
       const dx = (x - cx) / rx;
       const dy = (y - cy) / ry;
       return dx * dx + dy * dy <= 1;
     };
     const corners = [[r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.right - 3, r.bottom - 3], [r.left + 3, r.bottom - 3]];
     corners.forEach(([x, y], k) => {
-      if (cornerInside(k, x, y)) pts.push([x, y]);
+      if (cornerPainted(k, x, y)) pts.push([x, y]);
     });
     let blocked = 0;
     let probed = 0;
     let by = null;
-    for (const [x, y] of pts) {
+    for (let pi = 0; pi < pts.length; pi++) {
+      const [x, y] = pts[pi];
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
       if (x < c.left || x > c.right || y < c.top || y > c.bottom) continue; // scrolled out of its own list: clipped, not covered
       probed += 1;
       const hit = document.elementFromPoint(x, y);
       if (!hit || hit === el || el.contains(hit)) continue;
+      if (pi > 0 && hit.contains(el)) continue; // a rounded or clipped corner: see above
       // A <label> wrapping the control is the same tap target.
       const lab = hit.closest('label');
       if (lab && lab.contains(el)) continue;
