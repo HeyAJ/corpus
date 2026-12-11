@@ -6,13 +6,13 @@ const FULL: ShareState = {
   weeks: 28,
   organ: 'uterus',
   part: 'placenta',
-  layers: ['bones', 'muscles', 'vessels', 'nerves', 'hormones', 'activity'],
+  layers: ['bones', 'muscles', 'lymph', 'vessels', 'nerves', 'hormones', 'activity'],
   cut: { axis: 'front', depth: 0.5 },
 };
 
 describe('share link build and parse', () => {
   it('builds the documented format', () => {
-    expect(buildShareHash(FULL)).toBe('#v=1&sex=female&weeks=28&organ=uterus&part=placenta&layers=bones,muscles,vessels,nerves,hormones,activity&cut=front:0.5');
+    expect(buildShareHash(FULL)).toBe('#v=1&sex=female&weeks=28&organ=uterus&part=placenta&layers=bones,muscles,lymph,vessels,nerves,hormones,activity&cut=front:0.5');
   });
 
   it('round-trips a full state', () => {
@@ -29,6 +29,15 @@ describe('share link build and parse', () => {
     expect(buildShareHash({ layers: ['bones'] })).toBe('#v=1&layers=bones');
     // A skeleton organ is a catalogue organ (it is built on demand), so a link may open it.
     expect(parseShareHash('#v=1&organ=thoracic_cage')).toEqual({ organ: 'thoracic_cage' });
+  });
+
+  it('restores the lymph layer from layers=lymph, in layer order (after muscles, before vessels)', () => {
+    expect(parseShareHash('#v=1&layers=lymph')).toEqual({ layers: ['lymph'] });
+    expect(buildShareHash({ layers: ['lymph'] })).toBe('#v=1&layers=lymph');
+    expect(buildShareHash({ layers: ['vessels', 'lymph', 'muscles'] })).toBe('#v=1&layers=muscles,lymph,vessels');
+    expect(parseShareHash('#v=1&layers=vessels,lymph,muscles')).toEqual({ layers: ['muscles', 'lymph', 'vessels'] });
+    // The lymphatic organ is a catalogue organ: a link may open it with its layer off.
+    expect(parseShareHash('#v=1&organ=lymphatics')).toEqual({ organ: 'lymphatics' });
   });
 
   it('restores the muscles layer from layers=muscles, in layer order, and opens a muscle organ with its layer off', () => {
@@ -71,7 +80,7 @@ const CASES: [string, string, ShareState][] = [
   ['cut with a bad axis and depth', '#v=1&organ=heart&cut=sideways:2', { organ: 'heart' }],
   ['cut depth over one', '#v=1&organ=heart&cut=front:1.5', { organ: 'heart' }],
   ['cut depth not a number', '#v=1&organ=heart&cut=front:abc', { organ: 'heart' }],
-  ['layers with one bad name (lymph is not a layer yet)', '#v=1&organ=heart&layers=vessels,lymph', { organ: 'heart' }],
+  ['layers with one bad name (lymphatic is not a layer name)', '#v=1&organ=heart&layers=vessels,lymphatic', { organ: 'heart' }],
   ['empty layers', '#v=1&organ=heart&layers=', { organ: 'heart' }],
   ['a 10 kB value', '#v=1&organ=heart&part=' + 'a'.repeat(10000), {}],
   ['a 65 character value', '#v=1&sex=male&organ=' + 'a'.repeat(65), { sex: 'male' }],

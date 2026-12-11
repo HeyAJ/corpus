@@ -1,0 +1,990 @@
+{
+  "atlas": "lymphatics",
+  "about": "The lymphatic system as Gray's draws it: the regional lymph-node groups (cervical, axillary, mediastinal, para-aortic, mesenteric, iliac and inguinal), the lymphatic trunks, the cisterna chyli, the thoracic duct that ends at the left venous angle, and the short right lymphatic duct that ends at the right. The lymphoid organs that already exist are in their own atlases and are not drawn again: the spleen, the thymus, the tonsils, the Peyer's patches and appendix, the hilar nodes of each lung and the nodes of the breast. Node counts and sizes are schematic: Gray's names the groups and does not fix how many nodes each holds. The nodes are placed along this model's own vessel centrelines where those lie in free space, and elsewhere (the armpit, the front of the lumbar column, the pelvic brim) in the nearest space the other organs and the skeleton leave, as each part says. Beside the inguinal nodes floats one lymph node drawn far larger than life, to show its inside. The drives are the two the engine has: the immune activation (the node groups) and exertion (the muscle pump that moves lymph in the vessels). Lymph flow, node size and lymphocyte numbers are not simulated.",
+  "sources": {
+    "GH14": {
+      "label": "Hall JE, Hall ME. Guyton and Hall Textbook of Medical Physiology, 14th ed. Elsevier, 2021.",
+      "url": "https://www.elsevier.com/books/guyton-and-hall-textbook-of-medical-physiology/hall/978-0-323-59712-8"
+    },
+    "GRAYS42": {
+      "label": "Standring S (ed). Gray's Anatomy: The Anatomical Basis of Clinical Practice, 42nd ed. Elsevier, 2020.",
+      "url": "https://www.elsevier.com/books/grays-anatomy/standring/978-0-7020-7705-0"
+    }
+  },
+  "parts": [
+    {
+      "id": "cervical_nodes",
+      "label": "Cervical Lymph Nodes",
+      "summary": "The nodes of the head and neck",
+      "function": "The lymph nodes of the neck lie in groups: a ring of superficial nodes round the junction of the head and neck, and a deep chain along the internal jugular vein inside the carotid sheath. The head and neck drain through these nodes, and the efferent vessels of the lowest deep nodes form the jugular trunk, which ends at the venous angle. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "submandibular_nodes",
+      "parent": "cervical_nodes",
+      "label": "Submandibular Nodes",
+      "summary": "Nodes under the jaw beside the submandibular gland",
+      "function": "The submandibular nodes lie in the submandibular triangle, under the body of the mandible and against the submandibular gland. They receive lymph from the face, the lips and gums, the tongue tip and the floor of the mouth, and pass it to the deep cervical chain. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a8b672",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "upper_deep_cervical_nodes",
+      "parent": "cervical_nodes",
+      "label": "Upper Deep Cervical Nodes",
+      "summary": "The upper part of the chain along the internal jugular vein",
+      "function": "The deep cervical chain runs down the neck along the internal jugular vein. Its upper nodes lie near where the digastric muscle crosses the vein and receive lymph from the tonsils, the tongue, the pharynx and the nasal cavity as well as from the superficial nodes. They pass it down the chain. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "lower_deep_cervical_nodes",
+      "parent": "cervical_nodes",
+      "label": "Lower Deep Cervical Nodes",
+      "summary": "The lower part of the chain, above the collarbone",
+      "function": "The lower nodes of the deep cervical chain lie along the lowest part of the internal jugular vein, above the clavicle. They receive the lymph of the upper chain and of the lower neck, and their efferent vessels unite as the jugular trunk, which ends at the venous angle of its side. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#8a9b56",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "axillary_nodes",
+      "label": "Axillary Lymph Nodes",
+      "summary": "The nodes of the armpit",
+      "function": "The axilla holds a group of nodes in its fat, round the axillary vessels. They drain the upper limb, the chest wall and the breast, and are described in five groups: pectoral, subscapular, lateral, central and apical. The apical nodes drain the rest, and their efferent vessels form the subclavian trunk. The model's blood vessels pass through the rib cage and the lung, so these nodes are drawn in the space the skeleton leaves between the chest wall and the arm, at the height where the vessels start. The nodes of the breast are in the breast atlas. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "apical_axillary_nodes",
+      "parent": "axillary_nodes",
+      "label": "Apical Axillary Nodes",
+      "summary": "The highest nodes of the armpit, at its apex",
+      "function": "The apical nodes lie at the apex of the axilla, behind the upper part of pectoralis minor and under the clavicle. They receive the lymph of all the other axillary groups, and their efferent vessels form the subclavian trunk. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#8a9b56",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "central_axillary_nodes",
+      "parent": "axillary_nodes",
+      "label": "Central Axillary Nodes",
+      "summary": "The nodes in the middle of the armpit",
+      "function": "The central nodes lie in the fat in the middle of the axilla, below the pectoral muscles. They receive lymph from the pectoral, subscapular and lateral groups and pass it up to the apical nodes. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "pectoral_axillary_nodes",
+      "parent": "axillary_nodes",
+      "label": "Pectoral Axillary Nodes",
+      "summary": "The nodes along the front fold of the armpit",
+      "function": "The pectoral (anterior) nodes lie along the lower border of pectoralis minor, near the lateral thoracic vessels. They drain the front of the chest wall, including the breast, above the level of the navel. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a8b672",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "subscapular_axillary_nodes",
+      "parent": "axillary_nodes",
+      "label": "Subscapular Axillary Nodes",
+      "summary": "The nodes along the back fold of the armpit",
+      "function": "The subscapular (posterior) nodes lie along the subscapular vessels on the back wall of the axilla. They drain the back of the neck and trunk down to about the level of the iliac crest. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#98a862",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "lateral_axillary_nodes",
+      "parent": "axillary_nodes",
+      "label": "Lateral Axillary Nodes",
+      "summary": "The nodes beside the armpit vein, next to the arm bone",
+      "function": "The lateral (humeral) nodes lie along the axillary vein, next to the humerus. They receive most of the lymph of the upper limb and pass it to the central and apical nodes. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a2b26c",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "mediastinal_nodes",
+      "label": "Mediastinal Lymph Nodes",
+      "summary": "The nodes between the lungs",
+      "function": "The mediastinum holds nodes in front of the great vessels, at the sides of the trachea, at its bifurcation, and behind, beside the oesophagus and the descending aorta. They drain the heart, the thymus, the oesophagus, the trachea and the lungs. Their efferent vessels form the bronchomediastinal trunk. The bronchopulmonary (hilar) nodes lie in the root of each lung and are drawn in the lung atlases, not here. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "anterior_mediastinal_nodes",
+      "parent": "mediastinal_nodes",
+      "label": "Anterior Mediastinal Nodes",
+      "summary": "The nodes in front of the great vessels",
+      "function": "The anterior (prevascular) mediastinal nodes lie in front of the aortic arch and the great veins, behind the sternum. They receive lymph from the thymus, the pericardium, the heart and the diaphragm. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a8b672",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "paratracheal_nodes",
+      "parent": "mediastinal_nodes",
+      "label": "Paratracheal Nodes",
+      "summary": "The nodes at the sides of the windpipe",
+      "function": "The paratracheal nodes lie along each side of the trachea. They receive the lymph of the trachea and the tracheobronchial nodes below, and pass it up to the bronchomediastinal trunk. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "tracheobronchial_nodes",
+      "parent": "mediastinal_nodes",
+      "label": "Tracheobronchial (Carinal) Nodes",
+      "summary": "The nodes at the fork of the windpipe",
+      "function": "The tracheobronchial nodes lie round the bifurcation of the trachea, the subcarinal node in the angle between the main bronchi and the others beside each bronchus. They receive the lymph of the bronchopulmonary nodes of the lung roots and pass it up the trachea. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#8a9b56",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "posterior_mediastinal_nodes",
+      "parent": "mediastinal_nodes",
+      "label": "Posterior Mediastinal Nodes",
+      "summary": "The nodes beside the gullet and descending aorta",
+      "function": "The posterior mediastinal nodes lie behind the pericardium, beside the oesophagus and the descending aorta, in front of the vertebral column. They receive lymph from the oesophagus, the back of the pericardium and the diaphragm. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#98a862",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "para_aortic_nodes",
+      "label": "Para-aortic (Lumbar) Nodes",
+      "summary": "The nodes beside the abdominal aorta",
+      "function": "The lateral aortic (para-aortic, lumbar) nodes lie on each side of the abdominal aorta, on the psoas muscle and the sides of the lumbar vertebrae. They drain the kidneys, the adrenal glands, the testes or ovaries and the deep wall of the abdomen, and they receive the lymph of the pelvis and legs from the iliac nodes. Their efferent vessels form the lumbar trunks, which end in the cisterna chyli. In this model the aorta's drawn line runs into the lumbar vertebrae, so the nodes are drawn against the front and sides of the column instead. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "left_lateral_aortic_nodes",
+      "parent": "para_aortic_nodes",
+      "label": "Left Lateral Aortic Nodes",
+      "summary": "The nodes to the left of the aorta",
+      "function": "The left lateral aortic nodes lie to the left of the abdominal aorta. They receive the lymph of the left kidney and adrenal gland, the left gonad and the left iliac nodes, and send it to the left lumbar trunk. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "right_lateral_aortic_nodes",
+      "parent": "para_aortic_nodes",
+      "label": "Right Lateral Aortic Nodes",
+      "summary": "The nodes to the right of the aorta",
+      "function": "The right lateral aortic nodes lie to the right of the aorta, in front of the lumbar vertebrae and beside the inferior vena cava. They receive the lymph of the right kidney and adrenal gland, the right gonad and the right iliac nodes, and send it to the right lumbar trunk. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#8a9b56",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "mesenteric_nodes",
+      "label": "Mesenteric (Preaortic) Nodes",
+      "summary": "The nodes of the bowel's blood supply",
+      "function": "The preaortic nodes lie in front of the aorta at the origins of the three unpaired gut arteries and along their branches in the mesentery. They drain the gut: the superior mesenteric nodes the small bowel and the first half of the colon, the inferior mesenteric nodes the rest. Their efferent vessels form the intestinal trunk. The coeliac nodes are not drawn separately: in this model the pancreas fills the front of the column where they lie, so the root nodes of the mesenteric group stand at the right of the column, where there is room. The Peyer's patches and the lacteals of the bowel are in the small intestine atlas. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "superior_mesenteric_nodes",
+      "parent": "mesenteric_nodes",
+      "label": "Superior Mesenteric Nodes",
+      "summary": "The nodes along the arteries of the small bowel",
+      "function": "The superior mesenteric nodes lie along the superior mesenteric artery and its jejunal and ileal branches in the mesentery. They receive the lymph of the small bowel, the caecum and appendix, and the ascending and transverse colon, and pass it to the preaortic nodes at the root of the mesentery. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a8b672",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "inferior_mesenteric_nodes",
+      "parent": "mesenteric_nodes",
+      "label": "Inferior Mesenteric Nodes",
+      "summary": "The nodes along the artery of the lower colon",
+      "function": "The inferior mesenteric nodes lie along the inferior mesenteric artery. They receive the lymph of the descending and sigmoid colon and the upper rectum. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "iliac_nodes",
+      "label": "Iliac Lymph Nodes",
+      "summary": "The nodes along the iliac arteries",
+      "function": "The iliac nodes lie along the common, external and internal iliac vessels. They drain the pelvic organs, the lower abdominal wall and, through the inguinal nodes, the leg. Their efferent vessels pass up to the lateral aortic nodes. The common iliac nodes are drawn in the gutter beside the lumbar column and the sacrum, the one route in this model that is free of bowel. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "common_iliac_nodes",
+      "parent": "iliac_nodes",
+      "label": "Common Iliac Nodes",
+      "summary": "The nodes along the common iliac arteries",
+      "function": "The common iliac nodes lie along the common iliac artery, receive the lymph of the external and internal iliac nodes, and pass it to the lateral aortic nodes. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "external_iliac_nodes",
+      "parent": "iliac_nodes",
+      "label": "External Iliac Nodes",
+      "summary": "The nodes along the external iliac arteries",
+      "function": "The external iliac nodes lie along the external iliac artery and vein. They receive lymph from the inguinal nodes, the deep lower abdominal wall, the bladder and the upper vagina or prostate, and pass it to the common iliac nodes. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a2b26c",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "internal_iliac_nodes",
+      "parent": "iliac_nodes",
+      "label": "Internal Iliac Nodes",
+      "summary": "The nodes deep in the pelvis beside the sacrum",
+      "function": "The internal iliac nodes lie round the internal iliac vessels deep in the pelvis. They drain the pelvic organs, the deep perineum and the buttock, and pass the lymph to the common iliac nodes. The model has no internal iliac vessel, so these nodes are placed by the bones. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#8a9b56",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "inguinal_nodes",
+      "label": "Inguinal Lymph Nodes",
+      "summary": "The nodes of the groin",
+      "function": "The inguinal nodes lie in the groin in a superficial and a deep group. They drain the leg, the lower abdominal wall, the buttock, the perineum and the external genitalia. Beside them is a magnified drawing of one node, not true size or place. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#9fae6a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "superficial_inguinal_nodes",
+      "parent": "inguinal_nodes",
+      "label": "Superficial Inguinal Nodes",
+      "summary": "The nodes in the fat below the groin crease",
+      "function": "The superficial inguinal nodes lie in the subcutaneous fat below the inguinal ligament: a horizontal chain along the ligament and a vertical chain along the upper great saphenous vein. They receive lymph from the skin of the leg, the buttock, the lower abdominal wall and the perineum. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#a8b672",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "deep_inguinal_nodes",
+      "parent": "inguinal_nodes",
+      "label": "Deep Inguinal Nodes",
+      "summary": "The nodes beside the femoral vein",
+      "function": "The deep inguinal nodes lie medial to the femoral vein, under the deep fascia, in and near the femoral canal. They receive the deep lymph of the leg and the lymph of the superficial nodes, and pass it to the external iliac nodes. The number and size of the nodes drawn are schematic: Gray's names the groups and does not fix how many nodes each holds, so the count is a drawing choice and not a count of anything.",
+      "color": "#94a45e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "lymphatic_trunks",
+      "label": "Lymphatic Trunks",
+      "summary": "The large lymph vessels that collect from the node groups",
+      "function": "Lymph from the whole body gathers in six trunks. The jugular, subclavian and bronchomediastinal trunks of each side drain the head and neck, the arm and the chest; on the left they join the thoracic duct or open at the venous angle, and on the right they form the right lymphatic duct. The two lumbar trunks and the intestinal trunk drain the legs, pelvis and abdomen into the cisterna chyli. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "jugular_trunks",
+      "parent": "lymphatic_trunks",
+      "label": "Jugular Trunks",
+      "summary": "The lymph vessels from the head and neck",
+      "function": "Each jugular trunk collects the efferent vessels of the lower deep cervical nodes and carries the lymph of one side of the head and neck down to the venous angle. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "subclavian_trunks",
+      "parent": "lymphatic_trunks",
+      "label": "Subclavian Trunks",
+      "summary": "The lymph vessels from the arm and chest wall",
+      "function": "Each subclavian trunk collects the efferent vessels of the apical axillary nodes and carries the lymph of the arm and the chest wall to the venous angle. In this model the lung rises into the neck, so the trunk is routed over the apex of the lung and is far longer than the short trunk Gray's describes. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "bronchomediastinal_trunks",
+      "parent": "lymphatic_trunks",
+      "label": "Bronchomediastinal Trunks",
+      "summary": "The lymph vessels from the chest organs",
+      "function": "Each bronchomediastinal trunk collects the efferent vessels of the mediastinal nodes and carries the lymph of the heart, lung and mediastinum up beside the trachea to the venous angle. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "intestinal_trunk",
+      "parent": "lymphatic_trunks",
+      "label": "Intestinal Trunk",
+      "summary": "The lymph vessel from the bowel",
+      "function": "The intestinal trunk collects the efferent vessels of the preaortic nodes and carries the lymph of the gut, with the fat absorbed by the lacteals, to the cisterna chyli. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "lumbar_trunks",
+      "parent": "lymphatic_trunks",
+      "label": "Lumbar Trunks",
+      "summary": "The lymph vessels from the legs and pelvis",
+      "function": "The right and left lumbar trunks collect the efferent vessels of the lateral aortic nodes, which carry the lymph of the legs, pelvis and kidneys, and open into the cisterna chyli. The left one crosses to the right in front of the column. The radii are drawing choices.",
+      "color": "#b6c27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "cisterna_chyli",
+      "label": "Cisterna Chyli",
+      "summary": "The sac where the lymph of the lower body gathers",
+      "function": "The cisterna chyli is the dilated beginning of the thoracic duct. It lies in front of the bodies of the first and second lumbar vertebrae, to the right of the aorta, behind the right crus of the diaphragm, and receives the two lumbar trunks and the intestinal trunk. In this model the aorta's line runs into the vertebral bodies, so the sac cannot also lie behind it; it is drawn against the front of the column at the right. The radii are drawing choices.",
+      "color": "#c9d27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.5,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "thoracic_duct",
+      "label": "Thoracic Duct",
+      "summary": "The main lymph channel of the body, ending in the left neck",
+      "function": "The thoracic duct begins at the cisterna chyli, rises through the aortic hiatus of the diaphragm between the aorta and the azygos vein, and runs up the posterior mediastinum in front of the vertebral bodies and behind the oesophagus. At about the level of the fourth and fifth thoracic vertebrae it crosses to the left, rises into the root of the neck, arches behind the carotid sheath and ends at the left venous angle, the junction of the left internal jugular and subclavian veins. It carries the lymph of everything below the diaphragm and of the left half of the upper body. The model has no azygos vein and no subclavian vein: the duct ends on the internal jugular centreline, at the first point of it lateral to the trachea. The radii are drawing choices.",
+      "color": "#c9d27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.5,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "thoracic_duct_ascending",
+      "parent": "thoracic_duct",
+      "label": "Thoracic Duct, Abdominal and Thoracic Part",
+      "summary": "From the cisterna chyli up to the fourth thoracic vertebra",
+      "function": "From the cisterna the duct passes up through the aortic hiatus and runs on the front of the vertebral bodies on the right of the midline, between the aorta and the azygos vein, with the oesophagus in front of it. It crosses behind the oesophagus to the left at about T4 and T5. The model's diaphragm is drawn as a sheet with no opening, so the duct is shown passing through the sheet at the hiatus. The radii are drawing choices.",
+      "color": "#c9d27e",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.5,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "thoracic_duct_arch",
+      "parent": "thoracic_duct",
+      "label": "Thoracic Duct, Cervical Arch",
+      "summary": "The arch in the neck to the left venous angle",
+      "function": "Above the fifth thoracic vertebra the duct keeps to the left edge of the oesophagus, rises behind the left carotid sheath into the root of the neck, arches up and over and turns down to end at the left venous angle. In the neck it receives the left jugular, subclavian and bronchomediastinal trunks, or they open beside it. The radii are drawing choices.",
+      "color": "#d5dc90",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.5,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "right_lymphatic_duct",
+      "label": "Right Lymphatic Duct",
+      "summary": "The short duct draining the right upper body",
+      "function": "The right lymphatic duct is formed by the right jugular, subclavian and bronchomediastinal trunks, is short, and ends at the right venous angle, the junction of the right internal jugular and subclavian veins. It carries the lymph of the right side of the head and neck, the right arm and the right half of the chest. The radii are drawing choices.",
+      "color": "#d5dc90",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.5,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "collecting_vessels",
+      "label": "Collecting Lymph Vessels",
+      "summary": "The vessels that carry lymph from one node group to the next",
+      "function": "Between the groups, efferent lymph vessels carry lymph up the body, each group draining into the next: inguinal to external iliac to common iliac to lateral aortic. They have valves that let lymph go only upward. They are drawn as straight links between the groups (a schematic), and the small lymph capillaries and valves are not drawn. The radii are drawing choices.",
+      "color": "#b0bd78",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "lymph_node",
+      "label": "Lymph Node (enlarged)",
+      "summary": "One lymph node, magnified to show its inside",
+      "function": "A lymph node is a bean-shaped filter. Several afferent lymphatic vessels bring lymph to its convex side, and lymph crosses the subcapsular sinus, the cortex with its follicles, the paracortex and the medulla before leaving by one efferent vessel at the hilum, where the artery enters and the vein leaves. Lymphocytes are made and meet antigen here, so in an infection the node swells and becomes active. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place. The sizes, counts and spacings are drawing choices.",
+      "color": "#c7c08a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "capsule",
+      "parent": "lymph_node",
+      "label": "Capsule",
+      "summary": "The fibrous coat of the node",
+      "function": "The capsule is the connective-tissue coat of the node. It is pierced on the convex side by the afferent lymphatic vessels, and trabeculae run in from it. At the hilum it is open for the efferent vessel, the artery and the vein. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#b9b27a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.4,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "afferent_lymphatic_vessels",
+      "parent": "lymph_node",
+      "label": "Afferent Lymphatic Vessels",
+      "summary": "The vessels that bring lymph in",
+      "function": "Several afferent lymphatic vessels pierce the capsule on the convex side and open into the subcapsular sinus. Valves in them let lymph go only inward. A node has several afferent vessels and one efferent, so it filters the lymph that passes through it. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#d8dca0",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "subcapsular_sinus",
+      "parent": "lymph_node",
+      "label": "Subcapsular Sinus",
+      "summary": "The channel just under the capsule",
+      "function": "The subcapsular sinus is the space between the capsule and the cortex. The afferent vessels empty into it, and the lymph spreads round the node and then seeps inward through the cortical sinuses. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#e0e4b0",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "trabeculae",
+      "parent": "lymph_node",
+      "label": "Trabeculae",
+      "summary": "Fibrous partitions running in from the capsule",
+      "function": "The trabeculae are strands of connective tissue that run inward from the capsule and divide the node's tissue into compartments. They carry small blood vessels and hold the node's framework. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#a8a070",
+      "rest": 0.15,
+      "drives": [],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "cortex",
+      "parent": "lymph_node",
+      "label": "Cortex",
+      "summary": "The outer zone of the node, rich in follicles",
+      "function": "The cortex is the outer zone of lymphoid tissue under the subcapsular sinus. It is where B lymphocytes gather in follicles. Lymph passes through its sinuses on the way inward. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#d8cf9a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "cortical_follicles",
+      "parent": "cortex",
+      "label": "Lymphoid Follicles",
+      "summary": "Round clusters of B lymphocytes",
+      "function": "Follicles are rounded clusters of B lymphocytes in the outer cortex. A follicle that has not met antigen is a primary follicle; one that has, a secondary follicle, has a pale centre. The number drawn is a schematic count. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#e3d9a6",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "germinal_centres",
+      "parent": "cortex",
+      "label": "Germinal Centres",
+      "summary": "The pale centres of active follicles",
+      "function": "A germinal centre is the pale centre of a secondary follicle. It forms when B cells that have met antigen multiply and change, and it is the part of a node that grows when an infection is being fought. Every other follicle is drawn with one. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#f0ead0",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 1.0,
+          "source": "GH14",
+          "note": "Germinal centres form in a follicle when B cells meet antigen and multiply, so they are the part of a node that most clearly follows the immune response (GH14). The model's immune activation raises this part most. The weight is a display scale."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "paracortex",
+      "parent": "cortex",
+      "label": "Paracortex",
+      "summary": "The deep cortex, where T lymphocytes gather",
+      "function": "The paracortex is the deep part of the cortex between the follicles and the medulla. T lymphocytes gather here with the dendritic cells that present antigen to them, and lymphocytes enter the node from the blood through small veins in it. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#bfc98a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.8,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "medulla",
+      "parent": "lymph_node",
+      "label": "Medulla",
+      "summary": "The inner zone, leading to the hilum",
+      "function": "The medulla is the inner zone of the node, next to the hilum. It consists of medullary cords of lymphocytes and plasma cells separated by medullary sinuses that gather the lymph towards the efferent vessel. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#a8b66e",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.4,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "medullary_cords",
+      "parent": "medulla",
+      "label": "Medullary Cords",
+      "summary": "Strings of lymphocytes and plasma cells",
+      "function": "The medullary cords are strings of lymphoid tissue in the medulla, holding plasma cells that make antibody and lymphocytes on their way out of the node. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#8f9c5a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.4,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "medullary_sinuses",
+      "parent": "medulla",
+      "label": "Medullary Sinuses",
+      "summary": "The channels between the cords",
+      "function": "The medullary sinuses are the wide channels between the medullary cords. They gather the lymph that has crossed the cortex and carry it to the hilum, where it enters the efferent vessel. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#cfe0b0",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "hilum",
+      "parent": "lymph_node",
+      "label": "Hilum",
+      "summary": "The notch where the vessels meet the node",
+      "function": "The hilum is the indentation on the concave side of the node. The efferent lymphatic vessel leaves through it, and the artery enters and the vein leaves with it. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#8d8a5a",
+      "rest": 0.15,
+      "drives": [
+        {
+          "signal": "immune",
+          "weight": 0.4,
+          "source": "GH14",
+          "note": "Lymph nodes are where lymphocytes meet antigen carried in the lymph; in an infection the lymphocytes in the draining nodes multiply and the nodes swell and become more active, so the textbook has the nodes of the body rising together with the immune response. The model's immune activation (zero at rest, rising with an infection) raises every node group. The weight is a display scale, not a node size or a cell count."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "efferent_vessel",
+      "parent": "hilum",
+      "label": "Efferent Lymphatic Vessel",
+      "summary": "The single vessel that carries lymph out",
+      "function": "The efferent vessel leaves the node at the hilum and carries filtered lymph on to the next group of nodes or to a trunk. A node has one efferent vessel (sometimes more than one in life; a single one is drawn). This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#e8e4a0",
+      "rest": 0.2,
+      "drives": [
+        {
+          "signal": "exertion",
+          "weight": 0.35,
+          "source": "GH14",
+          "note": "Lymph moves because lymph vessels are squeezed by the muscles round them, by movement of the body and by the pulsing of nearby arteries, and valves let it go one way only; the textbook says lymph flow rises with exercise. So the trunks and ducts brighten with exertion, and the droplets in them move faster. The weight is a display scale and not a flow rate."
+        }
+      ],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "hilar_artery",
+      "parent": "hilum",
+      "label": "Hilar Artery",
+      "summary": "The artery that supplies the node",
+      "function": "A small artery enters at the hilum and runs in the medulla and trabeculae to supply the node's capillaries. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#c0504a",
+      "rest": 0.15,
+      "drives": [],
+      "source": "GRAYS42"
+    },
+    {
+      "id": "hilar_vein",
+      "parent": "hilum",
+      "label": "Hilar Vein",
+      "summary": "The vein that drains the node",
+      "function": "A small vein leaves at the hilum. Specialised small veins in the paracortex let lymphocytes pass from the blood into the node. This is a magnified schematic, drawn far larger than life and floating in front of the right groin beside the superficial inguinal nodes; it is not true size or place.",
+      "color": "#4a6fb0",
+      "rest": 0.15,
+      "drives": [],
+      "source": "GRAYS42"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 /**
  * ORGAN-AGAINST-ORGAN AND ORGAN-AGAINST-GLASS GEOMETRY, MEASURED ON THE SHELLS EXACTLY AS DRAWN.
  *
- *   BODY=<male|female|f12|f28|f40> [ONLY=id,id] [KINDS=default,bones,muscles] [OUT=file.json] [OPEN_AS_B=1]
+ *   BODY=<male|female|f12|f28|f40> [ONLY=id,id] [KINDS=default,bones,muscles,lymph] [OUT=file.json] [OPEN_AS_B=1]
  *     npx vite-node tests/qa/geometry.ts
  *
  * WHY THIS EXISTS. The 2026-11-27 audit found organs poking through each other (the colon on the
@@ -103,7 +103,7 @@ const WELD_M = 1e-6;
 const RAY_JITTER_U = 1.3e-7;
 const RAY_JITTER_V = 0.7e-7;
 
-type Kind = 'default' | 'bones' | 'muscles';
+type Kind = 'default' | 'bones' | 'muscles' | 'lymph';
 
 /* ------------------------------------------------------------------ building the shells */
 
@@ -127,7 +127,7 @@ interface Shell {
 }
 
 function kindOf(def: OrganDef): Kind {
-  return def.layer === 'bones' ? 'bones' : def.layer === 'muscles' ? 'muscles' : 'default';
+  return def.layer === 'bones' ? 'bones' : def.layer === 'muscles' ? 'muscles' : def.layer === 'lymph' ? 'lymph' : 'default';
 }
 
 /** The same rule as OrganSet.wants plus layerOrganInBody: which organs this body has at all. */
@@ -529,7 +529,7 @@ function main(): void {
   const bodyName = process.env.BODY ?? 'male';
   const body = BODIES[bodyName];
   if (!body) throw new Error(`BODY must be one of ${Object.keys(BODIES).join(', ')}; got "${bodyName}"`);
-  const kinds = new Set((process.env.KINDS ?? 'default,bones,muscles').split(',').map((s) => s.trim()) as Kind[]);
+  const kinds = new Set((process.env.KINDS ?? 'default,bones,muscles,lymph').split(',').map((s) => s.trim()) as Kind[]);
   const only = process.env.ONLY ? new Set(process.env.ONLY.split(',').map((s) => s.trim())) : null;
   const out = process.env.OUT ?? '';
   // OPEN_AS_B=1 lets an open tube (the bowel, the oesophagus) act as B anyway. Its parity is only
@@ -624,7 +624,7 @@ function main(): void {
   console.log('\n(b) GLASS MARGIN, mm (negative = inside the glass); the worst vertex of each organ');
   const glass = [...rows].sort((p, q) => q.glassMarginMm - p.glassMarginMm);
   for (const r of glass) {
-    const flag = r.kind === 'muscles' && r.glassMarginMm > -1 ? '  <-- muscle within 1 mm of the skin or outside' : r.glassMarginMm > 0 ? '  <-- OUTSIDE the glass' : '';
+    const flag = (r.kind === 'muscles' || r.kind === 'lymph') && r.glassMarginMm > -1 ? '  <-- muscle or lymph structure within 1 mm of the skin or outside' : r.glassMarginMm > 0 ? '  <-- OUTSIDE the glass' : '';
     console.log(`  ${r.id.padEnd(30)} ${r.kind.padEnd(8)} ${f1(r.glassMarginMm).padStart(8)}  at y ${r.glassWorstY.toFixed(3)}${flag}`);
   }
 

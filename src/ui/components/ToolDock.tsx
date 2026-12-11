@@ -140,6 +140,7 @@ function currentShareHash(): string {
   const layersOn: Record<LayerName, boolean> = {
     bones: s.bonesVisible,
     muscles: s.musclesVisible,
+    lymph: s.lymphVisible,
     vessels: s.vascularVisible,
     nerves: s.nervesVisible,
     hormones: s.hormonesVisible,

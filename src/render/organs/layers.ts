@@ -2,8 +2,7 @@
  * LAYER ORGANS: the pure rules, and the bone look. No three.js import, so a test can read them.
  *
  * WHAT A LAYER ORGAN IS. Most organs belong to the body: they are built at boot, drawn and
- * picked always. A LAYER organ (`OrganDef.layer`, today `'bones'` and `'muscles'`; `'lymph'`
- * will follow) belongs to an optional overlay a visitor switches on. Five skeleton
+ * picked always. A LAYER organ (`OrganDef.layer`: `'bones'`, `'muscles'` and `'lymph'`) belongs to an optional overlay a visitor switches on. Five skeleton
  * organs carry several hundred thousand triangles between them once their anatomy is real, and a
  * visitor who never opens the skeleton must not pay for it, so such an organ is
  *
@@ -20,18 +19,18 @@
  * tests/render/layers.test.ts pins them.
  */
 
-/** The layers an organ can belong to. Extend with `'lymph'` when it arrives. */
-export type LayerId = 'bones' | 'muscles';
+/** The layers an organ can belong to. */
+export type LayerId = 'bones' | 'muscles' | 'lymph';
 
 /** Every layer name the renderer knows, in the order the Layers control lists them. */
-export const LAYER_IDS: readonly LayerId[] = ['bones', 'muscles'];
+export const LAYER_IDS: readonly LayerId[] = ['bones', 'muscles', 'lymph'];
 
 /** Which layers are switched on. */
 export type LayerFlags = Record<LayerId, boolean>;
 
 /** All layers off: the default view. */
 export function noLayers(): LayerFlags {
-  return { bones: false, muscles: false };
+  return { bones: false, muscles: false, lymph: false };
 }
 
 /**
@@ -153,11 +152,37 @@ export const MUSCLE_DENSITY = 0.5;
  */
 export const MUSCLE_ACTIVITY_COLOUR_MIX = 0.55;
 
+/*
+ * THE LYMPH LOOK. Every number is a DISPLAY choice, not a measurement of lymph or of a node.
+ *
+ *   - TINT: a pale straw-green. Lymph is a clear, faintly yellow fluid and a node is a pale
+ *     grey-tan body, and the one thing it must NOT be is the red of an artery (the vessel
+ *     overlay and the alarm pulse use it) or the blue of a vein or the venous overlay. A
+ *     multiply-blended straw-green over the cream page reads as a pale olive thread and a
+ *     bean, which no other layer uses (bone is ivory, muscle brown-red).
+ *   - DENSITY: a little under the muscles'. The lymphatic organ is a few hundred small beans
+ *     and thin tubes, not sheets, so a ray crosses far fewer walls of it than of the muscle
+ *     layer; but the nodes are small, and a density below the muscles' made the ducts vanish
+ *     against the organs behind them. PROVISIONAL: retune by looking at the front and side
+ *     of the trunk with the layer on, as the bone and muscle comments say.
+ *   - ACTIVITY MIX: the lymph structures DO have live signals (the immune drive and the
+ *     muscle-pump exertion), so, like muscle, they follow the Activity ramp more than bone.
+ */
+/** The straw-green lymph transmits light as (sRGB hex). A display choice. */
+export const LYMPH_TINT = 0x9fae6a;
+
+/** Multiplier on a lymph shell's absorption density. A display choice; see the comment above. */
+export const LYMPH_DENSITY = 0.55;
+
+/** How far a lymph structure's activity-mode colour may leave its tint. A display choice. */
+export const LYMPH_ACTIVITY_COLOUR_MIX = 0.6;
+
 /**
- * The look of each layer, gathered so OrganSet reads one table and the lymph layer adds a row
- * instead of a branch. Bones and muscles today.
+ * The look of each layer, gathered so OrganSet reads one table and a new layer adds a row
+ * instead of a branch. Bones, muscles and lymph.
  */
 export const LAYER_LOOK: Record<LayerId, { tint: number; density: number; activityColourMix: number }> = {
   bones: { tint: BONE_TINT, density: BONE_DENSITY, activityColourMix: BONE_ACTIVITY_COLOUR_MIX },
   muscles: { tint: MUSCLE_TINT, density: MUSCLE_DENSITY, activityColourMix: MUSCLE_ACTIVITY_COLOUR_MIX },
+  lymph: { tint: LYMPH_TINT, density: LYMPH_DENSITY, activityColourMix: LYMPH_ACTIVITY_COLOUR_MIX },
 };
