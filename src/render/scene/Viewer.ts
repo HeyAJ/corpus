@@ -16,6 +16,7 @@ import { AirwayCue } from '../organs/AirwayCue';
 import { VascularSystem } from '../vascular/VascularSystem';
 import { NervousSystem } from '../nervous/NervousSystem';
 import { HormoneTraffic, type HormoneLegendEntry } from '../endocrine/HormoneTraffic';
+import { LymphFlow } from '../lymph/LymphFlow';
 import { BODY_MIRROR_X } from '../anatomy/layout';
 import { OrganDetail } from '../anatomy/detail/OrganDetail';
 import { FOCUS_OVERLAY_DIM } from '../anatomy/detail/reveal';
@@ -123,6 +124,8 @@ export class Viewer {
   private vascular: VascularSystem;
   private nerves: NervousSystem;
   private hormones: HormoneTraffic;
+  /** Lymph droplets along the ducts and trunks while the Lymph layer is on (lymph/LymphFlow.ts). */
+  private lymph: LymphFlow;
   /**
    * The faint glass figure drawn around the organs (src/render/body). Drawn before every
    * organ bucket, never pickable, faded to a third while an organ is open.
@@ -244,13 +247,14 @@ export class Viewer {
   }
 
   /**
-   * Switch a LAYER of optional organs (`'bones'`, `'muscles'`) on or off. The first time a layer is on its
+   * Switch a LAYER of optional organs (`'bones'`, `'muscles'`, `'lymph'`) on or off. The first time a layer is on its
    * organs are built in the geometry worker; afterwards they are only shown and hidden. Never
    * touches the selection: an open organ of the layer stays open, because selection is its own
    * reason to be drawn (see organs/layers.ts).
    */
   setLayerVisible(layer: LayerId, on: boolean): void {
     this.organs.setLayer(layer, on);
+    if (layer === 'lymph') this.lymph.setVisible(on);
     // A layer organ the pointer was over is no longer there to be hovered.
     if (this.hovered && !this.organs.organs.get(this.hovered)?.drawn) this.setHover(null);
   }
@@ -344,6 +348,8 @@ export class Viewer {
     this.body.add(this.nerves.root);
     this.hormones = new HormoneTraffic();
     this.body.add(this.hormones.root);
+    this.lymph = new LymphFlow();
+    this.body.add(this.lymph.root);
 
     // The interiors share the organ set's geometry worker, so one worker serves both.
     this.detail = new OrganDetail(this.organs.geometryFactory);
@@ -880,6 +886,7 @@ export class Viewer {
     this.vascular.pushSnapshot(s);
     this.nerves.pushSnapshot(s);
     this.hormones.pushSnapshot(s);
+    this.lymph.pushSnapshot(s);
     // Which organs this body has: the reproductive set follows its sex, the fetus and
     // the size of the uterus follow the pregnancy.
     this.organs.setBody({
@@ -1007,6 +1014,7 @@ export class Viewer {
     );
     this.nerves.update(dtMs / 1000);
     this.hormones.update(dtMs / 1000);
+    this.lymph.update(dtMs / 1000, this.reducedMotion);
     this.outline.update(dtMs / 1000, now, this.reducedMotion);
     this.airway.update(dtMs / 1000, this.snapshots.current);
     this.measureViewport(now);
@@ -1323,6 +1331,7 @@ export class Viewer {
     this.vascular.dispose();
     this.nerves.dispose();
     this.hormones.dispose();
+    this.lymph.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }

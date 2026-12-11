@@ -172,7 +172,7 @@ export const MUSCLE_ACTIVITY_COLOUR_MIX = 0.55;
 export const LYMPH_TINT = 0x9fae6a;
 
 /** Multiplier on a lymph shell's absorption density. A display choice; see the comment above. */
-export const LYMPH_DENSITY = 0.55;
+export const LYMPH_DENSITY = 0.62;
 
 /** How far a lymph structure's activity-mode colour may leave its tint. A display choice. */
 export const LYMPH_ACTIVITY_COLOUR_MIX = 0.6;

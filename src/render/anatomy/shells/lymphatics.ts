@@ -35,7 +35,7 @@ import { buildCentrelines, type Centreline } from '../../vascular/centrelines';
  *    the neck, arches over behind the carotid sheath and ends at the LEFT VENOUS ANGLE, the junction of the left internal jugular and subclavian veins (GRAYS42).
  *  - The RIGHT LYMPHATIC DUCT is short and is formed by the right jugular, subclavian and bronchomediastinal trunks; it ends at the RIGHT venous angle (GRAYS42).
  *  - The TRUNKS join where Gray's says: jugular trunk from the deep cervical chain, subclavian trunk from the apical axillary nodes, bronchomediastinal trunk from the
- *    mediastinal and bronchopulmonary nodes, lumbar trunks from the para-aortic nodes, intestinal trunk from the preaortic (coeliac and mesenteric) nodes.
+ *    mediastinal and bronchopulmonary nodes, lumbar trunks from the para-aortic nodes, intestinal trunk from the preaortic (mesenteric) nodes.
  *
  * THE VENOUS ANGLE, AND WHAT THE MODEL LACKS. vasculature.json has the internal jugular veins and the brachial veins but NO subclavian vein, so the junction of two
  * veins that Gray's names cannot be found as a crossing of two centrelines. The angle is therefore defined on the internal jugular centreline that does exist (see `venousAngle`): the
@@ -52,6 +52,10 @@ import { buildCentrelines, type Centreline } from '../../vascular/centrelines';
  * cisterna is `columnFront` below, which is the same formula over every level. (2) The model's abdominal aorta line sits at z -0.032 at L1, which is INSIDE the front of the lumbar vertebral
  * bodies (z -0.027): the vessel file and the bones disagree by about 5 mm. The cisterna is therefore placed against the bone and to the right of the aorta's line in x, and cannot also be "behind" it.
  * (3) There is no azygos vein, so "between the aorta and the azygos" is honoured as "to the right of the aorta, to the left of the cava".
+ * (4) The model's pancreas hangs down the whole front of the lumbar column, the crura of the diaphragm cover what is left, and the small bowel fills the pelvic brim, so the preaortic root
+ * nodes, the common iliac nodes and the lumbar and intestinal trunks are drawn in the one free gutter at the right of the column and the sacrum, and the left lumbar trunk crosses the midline
+ * through the one slit between the crus and the bodies. Where a trunk or the thoracic duct still crosses the diaphragm shell (2 to 3 mm) that is the crus or the aortic hiatus, where Gray's has
+ * them pass; the shell is a sheet with no opening drawn. No structure here is more than 0.5 mm inside any closed organ, bone or muscle shell (tests/qa/geometry.ts).
  * All radii, thicknesses and node counts are DRAWING CHOICES.
  */
 
@@ -361,7 +365,7 @@ export function collectorPaths(): V3[][] {
     // The last link runs up the side of the column to the LOWEST node of the lateral aortic string, round the lateral side of the pancreas head, which in this model hangs
     // down in front of the lumbar bodies (a straight line between the group centres cut 4.4 mm through it).
     const lowest = s < 0 ? g.left_lateral_aortic_nodes[3].c : g.right_lateral_aortic_nodes[2].c;
-    const chain: V3[] = [pick('superficial_inguinal_nodes'), pick('deep_inguinal_nodes'), pick('external_iliac_nodes'), pick('common_iliac_nodes'), [s * 0.033, -0.015, -0.032], lowest];
+    const chain: V3[] = [pick('superficial_inguinal_nodes'), pick('deep_inguinal_nodes'), pick('external_iliac_nodes'), pick('common_iliac_nodes'), [s * 0.033, -0.03, -0.034], lowest];
     for (let i = 0; i < chain.length - 1; i++) out.push([chain[i], chain[i + 1]]);
   }
   return out;
@@ -410,6 +414,8 @@ export interface LymphFlowPath {
   id: string;
   kind: 'duct' | 'trunk' | 'collector';
   points: V3[];
+  /** The spline tension the vessel's tube is drawn with, so a droplet curve follows the tube (0.5 unless stated). */
+  tension: number;
 }
 
 /**
@@ -421,11 +427,11 @@ export function lymphFlowPaths(): LymphFlowPath[] {
   const w = (pts: V3[]): V3[] => pts.map((p) => warpPoint(p) as V3);
   const out: LymphFlowPath[] = [];
   const d = thoracicDuctPath();
-  out.push({ id: 'thoracic_duct', kind: 'duct', points: w([...d.ascending, ...d.arch.slice(1)]) });
-  out.push({ id: 'right_lymphatic_duct', kind: 'duct', points: w(rightDuctPath()) });
+  out.push({ id: 'thoracic_duct', kind: 'duct', tension: 0.5, points: w([...d.ascending, ...d.arch.slice(1)]) });
+  out.push({ id: 'right_lymphatic_duct', kind: 'duct', tension: 0.5, points: w(rightDuctPath()) });
   const t = trunkPaths();
-  for (const [name, list] of Object.entries(t)) list.forEach((p, i) => out.push({ id: `${name}_${i}`, kind: 'trunk', points: w(p) }));
-  collectorPaths().forEach((p, i) => out.push({ id: `collector_${i}`, kind: 'collector', points: w(p) }));
+  for (const [name, list] of Object.entries(t)) list.forEach((p, i) => out.push({ id: `${name}_${i}`, kind: 'trunk', tension: name === 'subclavian_trunks' ? 0.25 : 0.5, points: w(p) }));
+  collectorPaths().forEach((p, i) => out.push({ id: `collector_${i}`, kind: 'collector', tension: 0.5, points: w(p) }));
   return out;
 }
 
