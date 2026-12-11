@@ -6,6 +6,10 @@
       "label": "Standring S (ed). Gray's Anatomy: The Anatomical Basis of Clinical Practice, 41st ed. Elsevier, 2016.",
       "url": "https://www.elsevier.com/books/grays-anatomy/standring/978-0-7020-5230-9"
     },
+    "GRAYS42": {
+      "label": "Standring S (ed). Gray's Anatomy: The Anatomical Basis of Clinical Practice, 42nd ed. Elsevier, 2020. Cited for the COURSE of every vessel redrawn in round 5 (the arch and descending aorta and the grooves they leave in the left lung; the coeliac trunk and its three branches; the renal veins and the inferior vena cava; the internal jugular, subclavian and brachiocephalic veins and the venous angle; the subclavian, axillary and brachial vessels; the coronary arteries in the atrioventricular grooves). Gray's gives courses, not model coordinates: every coordinate here is a drawing choice made to place the course clear of the organs as drawn, and says so in its note.",
+      "url": "https://www.elsevier.com/books/grays-anatomy/standring/978-0-7020-5230-9"
+    },
     "WOLTERS2015": {
       "label": "Wolters BJBM, et al. A mathematical model for abdominal aortic aneurysm; and the normal aortic diameters it reports. (Normal infrarenal aortic diameter 1.0-1.5 cm.)",
       "url": "https://doi.org/10.1016/j.medengphy.2006.11.008"
@@ -32,70 +36,110 @@
       "label": "Aortic arch",
       "side": "arterial",
       "radius_m": [0.0140, 0.0125],
-      "points": [[0.002, 0.252, 0.004], [-0.004, 0.272, -0.004], [-0.028, 0.268, -0.012], [-0.034, 0.244, -0.014]],
-      "source": "GRAYS41",
+      "points": [[0.002, 0.252, 0.004], [0.000, 0.268, 0.012], [-0.016, 0.275, 0.010], [-0.030, 0.264, -0.016], [-0.037, 0.248, -0.036]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Arches posteriorly and to the left over the left main bronchus, then descends. The posterior sweep is what makes the vascular view read as three-dimensional rather than as a flat diagram."
+      "note": "Radius from the adult arch diameter (Gray's). COURSE (Gray's 42nd ed., the thorax): the arch begins behind the right half of the manubrium, passes up, back and to the LEFT in front of the trachea, over the root of the left lung and the left main bronchus, and ends on the left of the fourth thoracic vertebra, where the descending aorta begins. Redrawn in round 5: the old arch ran straight through the trachea (up to 4.5 mm on the centreline) and ended 4.9 mm inside the left lung. It now crosses IN FRONT of the trachea (its top at z +0.012, the trachea's front wall at about z 0.000) and ends against the left of the vertebral bodies; the left lung is grooved for it (paths.ts vesselGroove), as Gray's says the left lung's mediastinal surface is. The first 2 cm lie inside the heart shell's own aortic-root stub (the heart's drawn root reaches y 0.266). Every coordinate is a drawing choice that places Gray's course clear of the trachea, the heart and the spine as drawn."
     },
     {
       "id": "aorta_thoracic",
       "label": "Descending thoracic aorta",
       "side": "arterial",
       "radius_m": [0.0125, 0.0105],
-      "points": [[-0.034, 0.244, -0.014], [-0.026, 0.180, -0.020], [-0.018, 0.110, -0.024]],
-      "source": "GRAYS41",
+      "points": [[-0.037, 0.248, -0.036], [-0.034, 0.232, -0.042], [-0.030, 0.200, -0.045], [-0.026, 0.160, -0.043], [-0.021, 0.125, -0.041], [-0.018, 0.110, -0.038]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Descends on the left of the vertebral bodies and moves toward the midline as it goes. Diameter about 2.4 cm falling to 2.1."
+      "note": "Diameter about 2.4 cm falling to 2.1. COURSE (Gray's 42nd ed., the posterior mediastinum): the descending thoracic aorta lies on the LEFT of the vertebral column at T4 and moves medially to lie in front of the lower thoracic vertebrae, behind the root of the left lung, the pericardium and the oesophagus, and leaves the thorax through the aortic hiatus at T12. Redrawn in round 5: the old line (z -0.014 to -0.024) lay 11 mm inside the left atrium of the heart and cut the oesophagus. It now lies against the front of the vertebral bodies (z -0.045 at its deepest, 14 to 29 mm from the bodies' surface on the centreline) behind the heart and to the left of the oesophagus; the left lung is grooved for it (paths.ts vesselGroove). At the left main bronchus there is no room between bronchus and spine for a 2.5 cm aorta in this body's shallow chest, so the wall overlaps the bronchus's by about 5 mm (the centreline clears it by 7 mm); Gray's has the arch indent the bronchus."
     },
     {
       "id": "aorta_abdominal",
       "label": "Abdominal aorta",
       "side": "arterial",
       "radius_m": [0.0105, 0.0075],
-      "points": [[-0.018, 0.110, -0.024], [-0.012, 0.040, -0.030], [-0.008, -0.030, -0.032]],
+      "points": [[-0.018, 0.110, -0.038], [-0.012, 0.040, -0.030], [-0.008, -0.030, -0.032]],
       "source": "WOLTERS2015",
       "confidence": "measured",
-      "note": "Normal infrarenal diameter 1.0-1.5 cm, so a radius near 0.6 cm at the bifurcation. The taper from thoracic to infrarenal is real and substantial."
+      "note": "Normal infrarenal diameter 1.0-1.5 cm, so a radius near 0.6 cm at the bifurcation. The taper from thoracic to infrarenal is real and substantial. ROUND 5: the first point moved from z -0.024 to z -0.038 so that the line joins the redrawn descending thoracic aorta and no longer lies across the oesophagus where that tube reaches the stomach (Gray's: the oesophagus passes in FRONT of the aorta at the diaphragm; the old line cut it by 8.6 mm). The rest of the abdominal aorta is unchanged; it still lies up to 4 mm inside the front of the lumbar vertebral bodies as drawn (a known disagreement between this file and the skeleton, section 24 of the limitations)."
     },
     {
       "id": "carotid_l",
       "label": "Left common carotid",
       "side": "arterial",
       "radius_m": [0.0032, 0.0028],
-      "points": [[-0.012, 0.268, -0.008], [-0.018, 0.330, 0.000], [-0.020, 0.392, 0.000]],
-      "source": "GRAYS41",
+      "points": [[-0.008, 0.274, 0.012], [-0.017, 0.290, 0.004], [-0.028, 0.312, -0.004], [-0.031, 0.340, -0.004], [-0.028, 0.362, -0.011], [-0.024, 0.378, -0.008], [-0.020, 0.392, 0.000]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Common carotid diameter about 6.3 mm. Runs to the brain, which is why a carotid occlusion is a neurological event and not a vascular one."
+      "note": "Common carotid diameter about 6.3 mm. Runs to the brain, which is why a carotid occlusion is a neurological event and not a vascular one. COURSE (Gray's 42nd ed.): the left common carotid arises from the arch to the left of the brachiocephalic trunk, passes up behind the left sternoclavicular joint and lies in the carotid sheath beside the trachea and the lobe of the thyroid, with the internal jugular vein lateral to it. Redrawn in round 5: it now starts on the arch top (the old start was inside the trachea) and runs LATERAL of the thyroid lobe (the old line lay up to 6 mm inside the thyroid), then behind the submandibular gland to the skull base, where it ends at the same point as before so the cerebral arteries still join it. The 3 mm margin to the thyroid is a drawing choice."
     },
     {
       "id": "carotid_r",
       "label": "Right common carotid",
       "side": "arterial",
       "radius_m": [0.0032, 0.0028],
-      "points": [[0.002, 0.266, -0.006], [0.016, 0.330, 0.000], [0.020, 0.392, 0.000]],
-      "source": "GRAYS41",
+      "points": [[0.000, 0.270, 0.012], [0.017, 0.290, 0.004], [0.028, 0.312, -0.004], [0.031, 0.340, -0.004], [0.028, 0.362, -0.011], [0.024, 0.378, -0.008], [0.020, 0.392, 0.000]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Arises from the brachiocephalic trunk rather than directly from the arch, which is the asymmetry drawn here."
+      "note": "Arises from the brachiocephalic trunk rather than directly from the arch, which is the asymmetry drawn here. THE TRUNK ITSELF IS NOT DRAWN: Gray's has it a few centimetres long, dividing behind the right sternoclavicular joint into the right common carotid and the right subclavian; here both leave the arch's top together, which is a simplification and is said so. Redrawn in round 5: the old line started 4.5 mm inside the trachea and ran up to 5 mm inside the thyroid lobe; it now starts on the arch top in front of the trachea and passes lateral of the thyroid (Gray's: the carotid sheath lies beside the trachea and the lobe), then behind the submandibular gland to the skull base, ending where it did so the cerebral arteries still join it."
+    },
+    {
+      "id": "subclavian_prox_l",
+      "label": "Left subclavian artery (origin and arch over the lung's apex)",
+      "side": "arterial",
+      "radius_m": [0.0045, 0.0040],
+      "points": [[-0.012, 0.272, 0.010], [-0.030, 0.302, 0.008], [-0.044, 0.322, 0.004], [-0.055, 0.328, -0.004], [-0.076, 0.322, -0.004], [-0.098, 0.308, 0.000], [-0.112, 0.292, 0.002]],
+      "source": "GRAYS42",
+      "confidence": "measured",
+      "note": "Subclavian diameter about 9 mm; the last branch of the arch. COURSE (Gray's 42nd ed., the root of the neck): the artery rises from the arch, arches over the cervical pleura and the apex of the lung (which carries a groove for it) behind scalenus anterior, and reaches the outer border of the first rib, where it becomes the axillary artery. Redrawn in round 5: the old line ran straight out across the chest at y 0.266 and lay up to 26.7 mm inside the left lung. This model's lung apex rises to y 0.321, 3.2 cm above the clavicle (Gray's: 2.5 cm above the medial third), so the artery goes OVER it at y 0.328, 2 mm above the apex's top plus the vessel's own radius; the arch and the apex are why the rise looks tall. Split at the outer border of the first rib from `subclavian_l`, which keeps the id the glass body outline reads (src/render/body/outlineModel.ts builds the arm from `subclavian_*` and `brachial_*`). Every coordinate is a drawing choice that keeps Gray's course clear of the lung, the clavicle and the first rib as drawn."
     },
     {
       "id": "subclavian_l",
-      "label": "Left subclavian",
+      "label": "Left subclavian artery (across the first rib)",
       "side": "arterial",
-      "radius_m": [0.0045, 0.0035],
-      "points": [[-0.020, 0.266, -0.010], [-0.062, 0.268, 0.000], [-0.100, 0.250, 0.004]],
-      "source": "GRAYS41",
+      "radius_m": [0.0040, 0.0035],
+      "points": [[-0.112, 0.292, 0.002], [-0.128, 0.276, 0.010], [-0.138, 0.258, 0.016]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "The third part of the subclavian artery: across the first rib and out of the root of the neck to the axilla (Gray's 42nd ed.), where it becomes the axillary artery at the outer border of the first rib. It touches the rib as drawn (0.2 mm), as the real artery does. Radius continued from the first part by continuity (assumed). Previously this id held the whole artery and ran through the lung and the rib cage."
+    },
+    {
+      "id": "axillary_l",
+      "label": "Left axillary artery",
+      "side": "arterial",
+      "radius_m": [0.0035, 0.0030],
+      "points": [[-0.138, 0.258, 0.016], [-0.141, 0.235, 0.018], [-0.146, 0.212, 0.018]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "From the outer border of the first rib to the lower border of teres major, where it becomes the brachial artery (Gray's 42nd ed.). It runs in the axilla, LATERAL to the chest wall and medial to the head of the humerus: in this model the skeleton leaves a gap only 6 mm wide at y 0.25 between the rib cage (x 0.136) and the humeral head's medial edge (x 0.146), so the vessel is drawn in front of the head (z +0.018, the head's centre is at z -0.006), where the cage curves away. Radius by continuity (assumed). New in round 5: the old tree had no axillary artery and its brachial artery began inside the lung."
+    },
+    {
+      "id": "subclavian_prox_r",
+      "label": "Right subclavian artery (origin and arch over the lung's apex)",
+      "side": "arterial",
+      "radius_m": [0.0045, 0.0040],
+      "points": [[0.000, 0.270, 0.012], [0.022, 0.304, 0.010], [0.040, 0.326, 0.004], [0.059, 0.334, -0.004], [0.080, 0.326, -0.004], [0.098, 0.308, 0.000], [0.112, 0.292, 0.002]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Subclavian diameter about 9 mm. The last branch of the arch."
+      "note": "Subclavian diameter about 9 mm. Via the brachiocephalic trunk in Gray's, which is not drawn (see the right common carotid): it leaves the arch's top with the carotid. COURSE as the left (see `subclavian_prox_l`): over the apex of the right lung, which is 3.3 cm above the clavicle in this body (top y 0.326 at x 0.059), so the artery passes at y 0.334, 3.6 mm above the lung on the centreline. Redrawn in round 5: the old line lay up to 23.4 mm inside the right lung and 3 mm inside the trachea."
     },
     {
       "id": "subclavian_r",
-      "label": "Right subclavian",
+      "label": "Right subclavian artery (across the first rib)",
       "side": "arterial",
-      "radius_m": [0.0045, 0.0035],
-      "points": [[0.004, 0.264, -0.006], [0.058, 0.266, 0.000], [0.098, 0.248, 0.004]],
-      "source": "GRAYS41",
-      "confidence": "measured",
-      "note": "Via the brachiocephalic trunk."
+      "radius_m": [0.0040, 0.0035],
+      "points": [[0.112, 0.292, 0.002], [0.128, 0.276, 0.010], [0.138, 0.258, 0.016]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "The third part of the subclavian artery, mirror of `subclavian_l`: across the first rib to the axilla. It touches the rib (0.2 mm), as the real artery does. Radius by continuity (assumed)."
+    },
+    {
+      "id": "axillary_r",
+      "label": "Right axillary artery",
+      "side": "arterial",
+      "radius_m": [0.0035, 0.0030],
+      "points": [[0.138, 0.258, 0.016], [0.141, 0.235, 0.018], [0.146, 0.212, 0.018]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Mirror of `axillary_l`: from the outer border of the first rib to the lower border of teres major, in the axilla between the chest wall and the humerus. Radius by continuity (assumed)."
     },
     {
       "id": "pulm_trunk",
@@ -232,30 +276,30 @@
       "label": "Superior vena cava",
       "side": "venous",
       "radius_m": [0.0095, 0.0105],
-      "points": [[0.022, 0.262, -0.004], [0.018, 0.222, 0.006], [0.008, 0.184, 0.014]],
-      "source": "GRAYS41",
+      "points": [[0.022, 0.262, 0.016], [0.018, 0.222, 0.008], [0.008, 0.184, 0.014]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Diameter about 2 cm. Drains the head, neck and upper limbs into the right atrium."
+      "note": "Diameter about 2 cm. Drains the head, neck and upper limbs into the right atrium. COURSE (Gray's 42nd ed.): formed behind the first right costal cartilage by the union of the two brachiocephalic veins, it descends on the right of the ascending aorta to the right atrium. Round 5: its top moved forward from z -0.004 to z +0.016, because the two brachiocephalic veins that now end in it must pass in front of the trachea and the arch's branches, behind the manubrium; the old top was against the trachea's wall. It lies inside the heart shell's own drawn SVC stub from y 0.258 downward."
     },
     {
       "id": "jugular_l",
       "label": "Left internal jugular",
       "side": "venous",
       "radius_m": [0.0050, 0.0060],
-      "points": [[-0.026, 0.392, 0.000], [-0.026, 0.330, -0.004], [0.014, 0.268, -0.004]],
-      "source": "GRAYS41",
+      "points": [[-0.030, 0.392, -0.016], [-0.032, 0.372, -0.016], [-0.035, 0.350, 0.002], [-0.034, 0.325, 0.014], [-0.029, 0.300, 0.022], [-0.028, 0.2825, 0.034]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Larger than the carotid it runs beside, as veins generally are: the same flow at a fraction of the pressure needs more area."
+      "note": "Larger than the carotid it runs beside, as veins generally are: the same flow at a fraction of the pressure needs more area. COURSE (Gray's 42nd ed.): the internal jugular leaves the skull at the jugular foramen BEHIND the carotid, descends in the carotid sheath lateral to the common carotid, and ENDS BEHIND THE STERNAL END OF THE CLAVICLE by joining the subclavian vein: that junction is the VENOUS ANGLE, and the line continues as the brachiocephalic vein. This segment therefore ends at the left venous angle, (-0.028, 0.2825, 0.034), which is exported as `venousAngle` from centrelines.ts for the lymph ducts to end on. Redrawn in round 5: the old line ran on across the midline through the trachea (to x +0.014) and stood in for the missing brachiocephalic vein; it also lay up to 6.4 mm inside the trachea. The 0.2825 is the level of the clavicle's sternal end in this skeleton (y 0.2815); the depth 0.034 puts the vessel between the apex of the lung (in front of which it passes, 3 mm clear) and the back of the clavicle."
     },
     {
       "id": "jugular_r",
       "label": "Right internal jugular",
       "side": "venous",
       "radius_m": [0.0055, 0.0065],
-      "points": [[0.026, 0.392, 0.000], [0.028, 0.330, -0.004], [0.024, 0.268, -0.004]],
-      "source": "GRAYS41",
+      "points": [[0.030, 0.392, -0.016], [0.032, 0.372, -0.016], [0.035, 0.350, 0.002], [0.034, 0.325, 0.014], [0.029, 0.300, 0.022], [0.028, 0.2825, 0.034]],
+      "source": "GRAYS42",
       "confidence": "measured",
-      "note": "Usually the larger of the two, and more directly in line with the SVC, which is why it is the preferred side for central access."
+      "note": "Usually the larger of the two, and more directly in line with the SVC, which is why it is the preferred side for central access. Ends at the right venous angle, (0.028, 0.2825, 0.034), behind the sternal end of the right clavicle, where it joins the right subclavian vein to form the right brachiocephalic vein (Gray's 42nd ed.); see `jugular_l` for the course and for what changed in round 5. It passes lateral of the thyroid lobe, which reaches x 0.026 at y 0.33."
     },
     {
       "id": "portal_vein",
@@ -462,20 +506,20 @@
       "label": "Left brachial artery",
       "side": "arterial",
       "radius_m": [0.0020, 0.0014],
-      "points": [[-0.100, 0.250, 0.004], [-0.128, 0.210, 0.008], [-0.150, 0.160, 0.010], [-0.158, 0.120, 0.010]],
-      "source": "ENGINEERING",
+      "points": [[-0.146, 0.212, 0.018], [-0.152, 0.190, 0.016], [-0.160, 0.160, 0.016], [-0.168, 0.120, 0.016]],
+      "source": "GRAYS42",
       "confidence": "assumed",
-      "note": "Continues the axillary artery down the medial arm; it is the vessel a blood-pressure cuff occludes. Brachial radius about 2 mm per Gray's; the limb is not modelled in organs.json, so its path is an engineering default drawn to give the arterial tree limbs."
+      "note": "Continues the axillary artery down the medial arm from the lower border of teres major (Gray's 42nd ed.); it is the vessel a blood-pressure cuff occludes. Brachial radius about 2 mm per Gray's. Round 5: the old path (x 0.100 to 0.158) ran through the chest wall and 5.8 mm into the lung; it now lies on the medial side of the humerus, in front of its shaft (z +0.016; the shaft is at z +0.003 to +0.009), 23 mm from the shaft's centreline. The end (y 0.120) is below the elbow's condyles (y 0.1355 to 0.1435) because the forearm is not drawn and the glass body outline ends the arm at the lowest brachial point; it is kept where it was so the glass arm does not change length."
     },
     {
       "id": "brachial_r",
       "label": "Right brachial artery",
       "side": "arterial",
       "radius_m": [0.0020, 0.0014],
-      "points": [[0.098, 0.248, 0.004], [0.126, 0.208, 0.008], [0.148, 0.158, 0.010], [0.156, 0.118, 0.010]],
-      "source": "ENGINEERING",
+      "points": [[0.146, 0.212, 0.018], [0.152, 0.190, 0.016], [0.160, 0.160, 0.016], [0.168, 0.120, 0.016]],
+      "source": "GRAYS42",
       "confidence": "assumed",
-      "note": "Mirror of the left brachial. An engineering geometry, since the limbs are drawn for the vasculature view rather than positioned from organs.json."
+      "note": "Mirror of the left brachial: from the lower border of teres major down the medial side of the humerus, clear of the rib cage and the lung (round 5; see the left brachial for what was wrong)."
     },
     {
       "id": "femoral_l",
@@ -542,20 +586,80 @@
       "label": "Left brachial vein",
       "side": "venous",
       "radius_m": [0.0018, 0.0026],
-      "points": [[-0.158, 0.120, 0.006], [-0.150, 0.160, 0.006], [-0.128, 0.210, 0.004], [-0.100, 0.248, 0.000]],
-      "source": "ENGINEERING",
+      "points": [[-0.158, 0.120, 0.006], [-0.152, 0.160, 0.006], [-0.146, 0.190, 0.008], [-0.140, 0.212, 0.010]],
+      "source": "GRAYS42",
       "confidence": "assumed",
-      "note": "Paired deep vein of the arm, authored periphery-to-heart so it flows opposite its companion artery. Veins run wider than their arteries at the same flow; radius scale from Gray's, path an engineering default for the limb."
+      "note": "Paired deep vein of the arm (venae comitantes), authored periphery-to-heart so it flows opposite its companion artery. Veins run wider than their arteries at the same flow; radius scale from Gray's. Round 5: it follows the brachial artery down the medial side of the humerus, 8 to 10 mm behind and medial of it, and ends at the lower border of teres major where the axillary vein begins; the old path ran through the chest wall and the lung."
     },
     {
       "id": "brachial_vein_r",
       "label": "Right brachial vein",
       "side": "venous",
       "radius_m": [0.0018, 0.0026],
-      "points": [[0.156, 0.118, 0.006], [0.148, 0.158, 0.006], [0.126, 0.208, 0.004], [0.098, 0.246, 0.000]],
-      "source": "ENGINEERING",
+      "points": [[0.158, 0.120, 0.006], [0.152, 0.160, 0.006], [0.146, 0.190, 0.008], [0.140, 0.212, 0.010]],
+      "source": "GRAYS42",
       "confidence": "assumed",
-      "note": "Mirror of the left brachial vein. Engineering geometry, flow authored toward the subclavian."
+      "note": "Mirror of the left brachial vein: flow authored toward the axillary vein."
+    },
+    {
+      "id": "axillary_vein_l",
+      "label": "Left axillary vein",
+      "side": "venous",
+      "radius_m": [0.0026, 0.0036],
+      "points": [[-0.140, 0.212, 0.010], [-0.134, 0.235, 0.012], [-0.130, 0.258, 0.014]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Formed at the lower border of teres major by the brachial veins and ending at the outer border of the first rib, where it becomes the subclavian vein (Gray's 42nd ed.). It lies in the axilla medial to the axillary artery, in the narrow gap between the chest wall and the humerus; as drawn it touches the rib cage along 6 cm (centreline 0.1 to 11 mm from the ribs' surfaces). Radii by continuity (assumed). New in round 5: the old tree had no axillary vein."
+    },
+    {
+      "id": "axillary_vein_r",
+      "label": "Right axillary vein",
+      "side": "venous",
+      "radius_m": [0.0026, 0.0036],
+      "points": [[0.140, 0.212, 0.010], [0.134, 0.235, 0.012], [0.130, 0.258, 0.014]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Mirror of `axillary_vein_l`: from teres major's lower border to the first rib's outer border, medial to the axillary artery."
+    },
+    {
+      "id": "subclavian_vein_l",
+      "label": "Left subclavian vein",
+      "side": "venous",
+      "radius_m": [0.0036, 0.0055],
+      "points": [[-0.130, 0.258, 0.014], [-0.116, 0.284, 0.016], [-0.094, 0.292, 0.030], [-0.062, 0.288, 0.040], [-0.040, 0.2845, 0.038], [-0.028, 0.2825, 0.034]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "The continuation of the axillary vein from the outer border of the first rib to the sternal end of the clavicle, where it joins the internal jugular vein at the venous angle (Gray's 42nd ed.): it crosses the first rib IN FRONT of scalenus anterior and the subclavian artery (the artery passes behind it, over the apex), lies behind the clavicle and in front of the apex of the lung. As drawn it is between the clavicle (its back surface at z 0.046 to 0.052) and the lung apex (z 0.034 at y 0.29), at z 0.040, with about 1 mm to spare each side: the model's chest is shallow front to back. It ends at the left venous angle, (-0.028, 0.2825, 0.034), the same point as the internal jugular. Radii are continuity values between the axillary vein and the brachiocephalic vein (assumed). New in round 5: the old tree had no subclavian vein."
+    },
+    {
+      "id": "subclavian_vein_r",
+      "label": "Right subclavian vein",
+      "side": "venous",
+      "radius_m": [0.0036, 0.0055],
+      "points": [[0.130, 0.258, 0.014], [0.116, 0.284, 0.016], [0.094, 0.292, 0.030], [0.062, 0.288, 0.040], [0.040, 0.2845, 0.038], [0.028, 0.2825, 0.034]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Mirror of `subclavian_vein_l`: ends at the right venous angle, (0.028, 0.2825, 0.034), where it joins the right internal jugular vein to form the right brachiocephalic vein."
+    },
+    {
+      "id": "brachiocephalic_l",
+      "label": "Left brachiocephalic vein",
+      "side": "venous",
+      "radius_m": [0.0075, 0.0085],
+      "points": [[-0.028, 0.2825, 0.034], [-0.012, 0.292, 0.026], [0.006, 0.286, 0.022], [0.022, 0.262, 0.016]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Formed behind the left sternoclavicular joint (the left venous angle) by the union of the internal jugular and subclavian veins; it is about 6 cm long (Gray's 42nd ed.), runs obliquely down and to the right behind the manubrium, IN FRONT of the three branches of the aortic arch, and joins the right brachiocephalic vein behind the first right costal cartilage to form the superior vena cava. As drawn it runs above the arch's top (the arch reaches y 0.289) and ends at the SVC's top; length 6.2 cm. The mediastinum of this body is only about 25 mm deep between the trachea and the thymus, so the vein lies 10 mm from the thymus's shell and 12 mm from the trachea's. Radius by continuity between the jugular and the SVC (assumed; Gray's gives lengths, not calibres, for this vein). New in round 5."
+    },
+    {
+      "id": "brachiocephalic_r",
+      "label": "Right brachiocephalic vein",
+      "side": "venous",
+      "radius_m": [0.0075, 0.0085],
+      "points": [[0.028, 0.2825, 0.034], [0.026, 0.272, 0.026], [0.022, 0.262, 0.016]],
+      "source": "GRAYS42",
+      "confidence": "assumed",
+      "note": "Formed behind the right sternoclavicular joint (the right venous angle) by the union of the internal jugular and subclavian veins; about 2.5 cm long, running almost vertically down to join the left brachiocephalic vein behind the first right costal cartilage and form the SVC (Gray's 42nd ed.). Length as drawn 2.8 cm. Radius by continuity (assumed). New in round 5."
     },
     {
       "id": "femoral_vein_l",

@@ -4,7 +4,7 @@ import {
   tubeAlong, type Sdf, type V3,
 } from '../sdf';
 import { fbm, mulberry32 } from '../noise';
-import { bronchusCorridor, heartCavity, lungHilum } from '../paths';
+import { bronchusCorridor, heartCavity, lungHilum, vesselGroove } from '../paths';
 import type { PartGeometry } from '../parts';
 import type { SimSnapshot } from '../../../bridge/types';
 import type { DetailContext, FlowSpec, OrganDetailSpec } from '../detail/types';
@@ -63,6 +63,10 @@ export function lungBaseField(side: -1 | 1): Sdf {
   f = smoothSubtract(0.006, f, heartCavity(left ? 'lung_l' : 'lung_r'));
   // The main bronchus lies in the mediastinum, in a groove on the lung's medial face (paths.ts).
   f = smoothSubtract(0.004, f, bronchusCorridor(left ? 'lung_l' : 'lung_r'));
+  // The left lung's grooves for the aortic arch and descending aorta, as in models.ts `lung()` (paths.ts `vesselGroove`):
+  // the atlas's shell and the organ's shell must be cut identically or the parts would not sit in the shell.
+  const groove = vesselGroove(left ? 'lung_l' : 'lung_r');
+  if (groove) f = smoothSubtract(0.004, f, groove);
   return smoothSubtract(0.006, f, sphere(lungHilum(side), 0.014));
 }
 

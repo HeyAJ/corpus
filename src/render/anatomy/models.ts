@@ -33,6 +33,7 @@ import {
   breastDrape,
   bronchusCorridor,
   lungHilum,
+  vesselGroove,
 } from './paths';
 import { giPath, giSegment, organDef, organPosition, warpGeometry } from './layout';
 import { mouth } from './shells/mouth';
@@ -416,6 +417,10 @@ function lung(side: -1 | 1): THREE.BufferGeometry {
   f = smoothSubtract(0.006, f, heartCavity(left ? 'lung_l' : 'lung_r'));
   // The main bronchus lies in the mediastinum, in a groove on the lung's medial face (paths.ts).
   f = smoothSubtract(0.004, f, bronchusCorridor(left ? 'lung_l' : 'lung_r'));
+  // The left lung's grooves for the aortic arch and the descending aorta (Gray's): the vessels' own tubes
+  // grown by a display margin, read from vasculature.json so the groove follows the aorta (paths.ts `vesselGroove`).
+  const groove = vesselGroove(left ? 'lung_l' : 'lung_r');
+  if (groove) f = smoothSubtract(0.004, f, groove);
   // Hilum: where the bronchus and the vessels enter.
   f = smoothSubtract(0.006, f, sphere(lungHilum(side), 0.014));
 

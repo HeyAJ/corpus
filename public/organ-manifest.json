@@ -18,11 +18,11 @@
       "id": "lymphatics",
       "triangles": 19584,
       "budget": 24000,
-      "boundingRadius_m": 0.30194,
+      "boundingRadius_m": 0.28096,
       "worldCentre_m": [
         0,
-        0.0858,
-        -0.0075
+        0.1132,
+        -0.0071
       ]
     },
     {

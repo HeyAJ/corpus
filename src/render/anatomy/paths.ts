@@ -1,5 +1,6 @@
 import organsFile from '../../data/organs.json';
-import { capsule, chain, ellipsoid, offset, smoothSubtract, smoothUnion, translated, type Sdf, type V3 } from './sdf';
+import vasculatureFile from '../../data/vasculature.json';
+import { capsule, chain, ellipsoid, offset, smoothSubtract, smoothUnion, translated, union, type Sdf, type V3 } from './sdf';
 
 /**
  * CENTRELINES SHARED BY MORE THAN ONE ORGAN FILE.
@@ -133,6 +134,110 @@ export function heartCavity(lung: 'lung_l' | 'lung_r'): Sdf {
   const h = pos('heart');
   const l = pos(lung);
   return translated(offset(heartMassLocal(), PLEURAL_GAP_M), [h[0] - l[0], h[1] - l[1], h[2] - l[2]]);
+}
+
+/**
+ * THE GROOVE OF THE AORTA ON THE LEFT LUNG.
+ *
+ * WHAT GRAY'S SAYS (Gray's Anatomy, 42nd ed., the lungs): the mediastinal surface of the LEFT lung
+ * carries a deep groove for the arch of the aorta, which arches over the root of the lung, and a
+ * groove for the descending thoracic aorta behind and above the hilum; the right lung has no such
+ * groove, because the aorta is on the left. This is the same reasoning as `heartCavity` above: a
+ * structure that lies against the lung leaves its own shape in it, so the right way to draw the
+ * groove is to subtract the vessel's own tube from the lung, not to draw a free ellipsoid and hope.
+ *
+ * WHAT WAS WRONG. The vessel overlay (src/data/vasculature.json) was authored before the lungs
+ * were cut to their neighbours, and the aortic arch and the descending aorta lay 4.9 and 2.7 mm
+ * inside the left lung's shell on the centreline, so the vessel passed through lung tissue where a
+ * real aorta runs in a groove on its surface (measured by the vs probe, round 5). The fix is the
+ * groove, not a move of the aorta: the aorta's place is fixed by its other neighbours (the
+ * trachea and left bronchus in front of it, the oesophagus on its right, the vertebral bodies
+ * behind it, the heart in front of it), and there is no room between those for a thoracic aorta
+ * 2.5 cm across to go further medially.
+ *
+ * THE TUBE IS READ FROM THE VESSEL FILE, not copied, so that the groove follows the aorta if the
+ * aorta is ever moved again: the segments' control points are run through the same uniform
+ * Catmull-Rom curve three.js uses in `centrelines.ts` (tension 0.5), and the radius tapers
+ * linearly along each segment exactly as the overlay's tube does. The groove is the tube grown by
+ * `GROOVE_MARGIN_M`, a DISPLAY CHOICE standing for the pleura and a little connective tissue
+ * between the lung and the vessel wall (the same 2 mm the bronchus corridor uses).
+ *
+ * KEEP IN STEP. If a new vessel is routed over the left lung's surface (the subclavian artery
+ * over the apex, say), list it in `GROOVE_VESSELS`; the vessel probe (probe of segments against
+ * the shells as drawn) is what notices a vessel that lies in a lung.
+ */
+export const GROOVE_MARGIN_M = 0.002;
+const GROOVE_VESSELS: Record<'lung_l' | 'lung_r', readonly string[]> = {
+  lung_l: ['aorta_arch', 'aorta_thoracic'],
+  lung_r: [],
+};
+
+/**
+ * Points of the uniform Catmull-Rom curve (tension 0.5) through `control`, evenly spaced in the
+ * curve's own parameter, as three.js's CatmullRomCurve3 gives them: the end tangents come from a
+ * phantom point mirrored across the end control point, as three.js does for an open curve.
+ */
+export function catmullRomSamples(control: readonly V3[], n: number): V3[] {
+  const last = control.length - 1;
+  const out: V3[] = [];
+  for (let s = 0; s < n; s++) {
+    const t = s / (n - 1);
+    const p = last * t;
+    let i = Math.floor(p);
+    let w = p - i;
+    if (w === 0 && i === last) {
+      i = last - 1;
+      w = 1;
+    }
+    const p1 = control[i];
+    const p2 = control[i + 1];
+    const p0 = i === 0 ? ([2 * p1[0] - p2[0], 2 * p1[1] - p2[1], 2 * p1[2] - p2[2]] as V3) : control[i - 1];
+    const p3 = i + 2 > last ? ([2 * p2[0] - p1[0], 2 * p2[1] - p1[1], 2 * p2[2] - p1[2]] as V3) : control[i + 2];
+    const q: number[] = [0, 0, 0];
+    for (let a = 0; a < 3; a++) {
+      const t0 = 0.5 * (p2[a] - p0[a]);
+      const t1 = 0.5 * (p3[a] - p1[a]);
+      q[a] = p1[a] + t0 * w + (-3 * p1[a] + 3 * p2[a] - 2 * t0 - t1) * w * w + (2 * p1[a] - 2 * p2[a] + t0 + t1) * w * w * w;
+    }
+    out.push([q[0], q[1], q[2]]);
+  }
+  return out;
+}
+
+/** The vessels that leave a groove in a lung, as one signed distance in that lung's frame (negative inside the grown tube). */
+export function vesselGroove(lung: 'lung_l' | 'lung_r'): Sdf | null {
+  const ids = GROOVE_VESSELS[lung];
+  if (ids.length === 0) return null;
+  const l = organsFile.organs.find((o) => o.id === lung)!.position as unknown as V3;
+  const tubes: Sdf[] = [];
+  let lo: V3 = [Infinity, Infinity, Infinity];
+  let hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const id of ids) {
+    const seg = (vasculatureFile.segments as { id: string; radius_m: number[]; points: number[][] }[]).find((s) => s.id === id);
+    if (!seg) throw new Error(`paths: no vessel segment "${id}" in vasculature.json`);
+    const pts = catmullRomSamples(
+      seg.points.map((p): V3 => [p[0] - l[0], p[1] - l[1], p[2] - l[2]]),
+      24,
+    );
+    const radii = pts.map((_, k) => seg.radius_m[0] + ((seg.radius_m[1] - seg.radius_m[0]) * k) / (pts.length - 1) + GROOVE_MARGIN_M);
+    tubes.push(chain(pts, radii));
+    for (const p of pts) {
+      lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1]), Math.min(lo[2], p[2])];
+      hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1]), Math.max(hi[2], p[2])];
+    }
+  }
+  const tube = union(...tubes);
+  // The tubes are evaluated at every cell the lung is polygonised on, and most of those are far from
+  // the aorta, so a point well outside the tubes' padded box returns the box distance (a lower bound,
+  // positive, so it never changes which side of the surface the point is on) instead of 48 capsules.
+  const pad = 0.03;
+  return (x, y, z) => {
+    const dx = Math.max(lo[0] - pad - x, 0, x - hi[0] - pad);
+    const dy = Math.max(lo[1] - pad - y, 0, y - hi[1] - pad);
+    const dz = Math.max(lo[2] - pad - z, 0, z - hi[2] - pad);
+    if (dx > 0 || dy > 0 || dz > 0) return Math.hypot(dx, dy, dz) + pad;
+    return tube(x, y, z);
+  };
 }
 
 /**

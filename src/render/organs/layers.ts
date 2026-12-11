@@ -155,16 +155,15 @@ export const MUSCLE_ACTIVITY_COLOUR_MIX = 0.55;
 /*
  * THE LYMPH LOOK. Every number is a DISPLAY choice, not a measurement of lymph or of a node.
  *
- *   - TINT: a pale straw-green. Lymph is a clear, faintly yellow fluid and a node is a pale
- *     grey-tan body, and the one thing it must NOT be is the red of an artery (the vessel
- *     overlay and the alarm pulse use it) or the blue of a vein or the venous overlay. A
- *     multiply-blended straw-green over the cream page reads as a pale olive thread and a
- *     bean, which no other layer uses (bone is ivory, muscle brown-red).
- *   - DENSITY: a little under the muscles'. The lymphatic organ is a few hundred small beans
- *     and thin tubes, not sheets, so a ray crosses far fewer walls of it than of the muscle
- *     layer; but the nodes are small, and a density below the muscles' made the ducts vanish
- *     against the organs behind them. PROVISIONAL: retune by looking at the front and side
- *     of the trunk with the layer on, as the bone and muscle comments say.
+ *   - TINT: a saturated yellow-green (it was a pale straw-green, 0x9fae6a). Lymph is a clear, faintly yellow fluid and a node is a pale grey-tan body, but this is a diagram
+ *     colour, not a photograph: the one thing it must NOT be is the red of an artery (the vessel overlay and the alarm pulse use it) or the blue of a vein or the venous overlay.
+ *     A multiply-blended green over the cream page reads as a dark olive thread and bean, which no other layer uses (bone is ivory, muscle brown-red). A paler tint was the
+ *     first cause of the layer being too faint to find at the full-body view: the thin pale threads vanished against the pink organs behind them.
+ *   - DENSITY: 1.9, MORE than the bone's 0.62 and the muscles' 0.5 (it was 0.62). The lymphatic organ is a few hundred small beans and thin tubes, not sheets, so a ray crosses far
+ *     fewer walls of it than of the muscle layer, and a thin tube multiplies the light by only a little. Tint alone cannot fix that: a darker tint at density 0.62 was tried and was
+ *     fainter still (the density is the absorption per unit of path, and the path through a 3 mm tube is short). 1.9 was chosen by looking at the front of the body with the layer on,
+ *     and with the vessel overlay on as well, where the green stays distinct from the red and the organs beneath stay legible. tests/render/layers.test.ts used to assert
+ *     "no denser than the bones"; that was the old provisional value written down, not a physical bound.
  *   - ACTIVITY MIX: the lymph structures DO have live signals (the immune drive and the
  *     muscle-pump exertion), so, like muscle, they follow the Activity ramp more than bone.
  */

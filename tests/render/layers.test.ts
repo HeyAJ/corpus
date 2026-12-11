@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COLLECTOR_R, DUCT_R, TRUNK_R } from '../../src/render/anatomy/shells/lymphatics';
 import {
   BONE_DENSITY,
   BONE_TINT,
@@ -113,10 +114,18 @@ describe('lymph look', () => {
     expect(layerBuildNeeded('lymph', on, false, true, false)).toBe(false);
   });
 
-  it('is neither the red of an artery nor the blue of a vein, and no denser than the muscles', () => {
+  it('is neither the red of an artery nor the blue of a vein, and its density times its thickest strand stays modest', () => {
     expect(LAYER_LOOK.lymph.tint).toBe(LYMPH_TINT);
     expect(LYMPH_DENSITY).toBeGreaterThan(0);
-    expect(LYMPH_DENSITY).toBeLessThanOrEqual(BONE_DENSITY);
+    // WHY THIS BOUND AND NOT "no denser than the bones". A sheet (a bone, a muscle) covers a large part of the screen, so a high density on it blots out the organs behind. The
+    // lymph layer is a thin network of tubes a few millimetres across and covers very little of the screen, so it needs a HIGHER density than a sheet to be seen at all (at 0.62
+    // it was a faint olive thread). What keeps the body legible beneath it is the product of density and thickness, so the cap is on both: a density ceiling of 2.5 and a
+    // ceiling of 2 mm on the largest strand radius (trunk, duct, collector). Both numbers are DISPLAY choices verified by eye on the front view, with and without the vessel
+    // overlay, not physical limits; if either is raised the look must be re-checked the same way.
+    expect(LYMPH_DENSITY).toBeLessThanOrEqual(2.5);
+    const thickest = Math.max(TRUNK_R, DUCT_R, COLLECTOR_R);
+    expect(thickest).toBeLessThanOrEqual(0.002);
+    expect(LYMPH_DENSITY * thickest).toBeLessThanOrEqual(0.005);
     const r = (LYMPH_TINT >> 16) & 255;
     const g = (LYMPH_TINT >> 8) & 255;
     const b = LYMPH_TINT & 255;
