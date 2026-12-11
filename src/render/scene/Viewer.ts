@@ -1179,6 +1179,7 @@ export class Viewer {
     }
   }
 
+  private readonly homeCorner = new THREE.Vector3();
   private lastViewportMeasure = -1e9;
 
   /**
@@ -1218,6 +1219,65 @@ export class Viewer {
       });
     }
     this.rig.setViewport(w, h, Math.round(right), Math.round(bottom));
+    this.measureHomeFraming(canvas, w, h);
+  }
+
+  /**
+   * THE WHOLE-BODY FRAMING, FITTED TO WHAT IS ACTUALLY THERE. The home view used to assume a
+   * fixed 0.49 m half-height, written before the skull, ears and neck organs existed, so on a
+   * portrait phone the HUD's readout card (a 224 x 216 px block at the top left, its text
+   * reaching x = 234 of 390) covered the head: the head spanned x 148 to 242 and y 128 to 239.
+   * The camera is now told (a) the body's real vertical extent, taken from every organ drawn,
+   * so the Bones and Muscles layers count the moment they are on, and (b) the strip of the
+   * canvas the HUD covers at the top and the strip the dock covers at the bottom, both
+   * MEASURED from the page (the HUD's children and the `--corpus-bar-actual` the dock itself
+   * publishes) rather than written down as pixels. The rig fits the body into what is left.
+   *
+   * The HUD only counts when it reaches past the left third of the canvas, where the head is:
+   * a wide screen keeps its readout in a corner clear of the body and its framing is untouched
+   * (the rig also applies the fit on narrow portrait screens only). A folded HUD (a sheet or
+   * the menu is open) is skipped, so opening a panel does not make the body jump to a larger
+   * size; the last full-size reading stands until the HUD unfolds.
+   */
+  private measureHomeFraming(canvas: HTMLCanvasElement, w: number, h: number): void {
+    const root = canvas.closest('[data-sheet]') ?? document;
+    const hud = root.querySelector('[data-hud]');
+    if (hud && hud.getAttribute('data-folded') === 'true') return;
+    const c = canvas.getBoundingClientRect();
+    let hudBottom = 0;
+    if (hud) {
+      let hudRight = 0;
+      for (const child of Array.from(hud.children)) {
+        const r = child.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        hudRight = Math.max(hudRight, r.right - c.left);
+        hudBottom = Math.max(hudBottom, r.bottom - c.top);
+      }
+      if (hudRight < w / 3) hudBottom = 0;
+    }
+    // A display margin of 8 px keeps the crown off the card's last pixel row.
+    const insetTop = hudBottom > 0 ? Math.min(0.5 * h, hudBottom + 8) : 0;
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--corpus-bar-actual'));
+    const insetBottom = Number.isFinite(bar) ? Math.min(0.3 * h, bar) : 0;
+
+    // The body's real extent in scene y, from the same geometry the organs are drawn with.
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    const corner = this.homeCorner;
+    for (const handle of this.organs.organs.values()) {
+      if (!handle.built || !handle.drawn) continue;
+      if (!handle.geometry.boundingBox) handle.geometry.computeBoundingBox();
+      const b = handle.geometry.boundingBox;
+      if (!b) continue;
+      handle.absorption.updateWorldMatrix(true, false);
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+        corner.applyMatrix4(handle.absorption.matrixWorld);
+        yMin = Math.min(yMin, corner.y);
+        yMax = Math.max(yMax, corner.y);
+      }
+    }
+    if (yMax > yMin) this.rig.setHomeFraming(yMin, yMax, insetTop, insetBottom);
   }
 
   resize(): void {
