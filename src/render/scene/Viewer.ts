@@ -63,6 +63,20 @@ const FLIGHT_MS = 600;
  */
 const FOCUS_DIM_RADIUS_FACTOR = 1.15;
 
+/**
+ * Scene-height travel of the diaphragm, and of the organs carried with it, at an inflation of
+ * 1.0 (a DISPLAY amplitude, chosen to be visible beside the lungs' 5.5 % swell; not a measured
+ * excursion).
+ */
+const DIAPHRAGM_DISPLAY_TRAVEL_M = 0.016;
+
+/**
+ * The organs that share the diaphragm's breathing offset: the dome itself and the solid and
+ * hollow upper-abdominal organs drawn against its underside. See the long comment in
+ * applySnapshotToScene for why these and not the kidneys.
+ */
+const BREATH_CARRIED_ORGANS = ['diaphragm', 'liver', 'gallbladder', 'stomach', 'spleen'] as const;
+
 export interface ViewerCallbacks {
   onHover?: (id: OrganId | null) => void;
   onSelect?: (id: OrganId | null) => void;
@@ -1036,7 +1050,7 @@ export class Viewer {
       this.organs.setScale('heart', 1);
       this.organs.setScale('lung_l', 1);
       this.organs.setScale('lung_r', 1);
-      this.organs.setOffset('diaphragm', 0, 0, 0); // frozen with the lungs
+      for (const id of BREATH_CARRIED_ORGANS) this.organs.setOffset(id, 0, 0, 0); // frozen with the lungs
     } else {
       // HEART. Scale follows chamber volume, so systolic contraction is fast and
       // diastolic filling is slow — which is what makes it look alive. A symmetric
@@ -1061,13 +1075,23 @@ export class Viewer {
       // is a DISPLAY amplitude (0.016 m of scene height, chosen to be visible beside the
       // 5.5 % lung swell), not a measured excursion. Going through setOffset means the
       // interior parts follow the shell (OrganDetail copies the shell's position).
-      const DIAPHRAGM_DISPLAY_TRAVEL_M = 0.016;
-      this.organs.setOffset(
-        'diaphragm',
-        0,
-        -DIAPHRAGM_DISPLAY_TRAVEL_M * Math.max(0, Math.min(1.4, inflation)),
-        0,
-      );
+      //
+      // THE ORGANS UNDER THE DOME RIDE WITH IT. The dome used to descend 16 mm alone, so at full
+      // inspiration it dipped up to 16 mm into the fixed liver, stomach and spleen drawn
+      // against its underside, which no abdomen does: the upper abdominal organs are pushed
+      // down by the descending dome and move with respiration (GRAYS42, the abdominal viscera
+      // under the diaphragm). The same offset is therefore applied, rigidly and to the same
+      // millimetre, to the liver, gallbladder, stomach and spleen, so whatever contact they
+      // had at rest holds through the whole breath. Rigid is a display simplification (real
+      // organs also deform), and the common amplitude is a display choice, not an excursion
+      // of any one organ. The kidneys are NOT carried: no exact cited excursion ratio for
+      // them is in this project, and inventing one is against the rules, so they stay still.
+      // Their interior parts follow because OrganDetail copies the shell's live position.
+      // The vessel overlay is a separate mesh that cannot follow, so while breathing a
+      // vessel entering or leaving one of these organs is displaced from it by up to the
+      // full travel (16 mm at inflation 1.0, 22 mm at the 1.4 clamp).
+      const travel = -DIAPHRAGM_DISPLAY_TRAVEL_M * Math.max(0, Math.min(1.4, inflation));
+      for (const id of BREATH_CARRIED_ORGANS) this.organs.setOffset(id, 0, travel, 0);
     }
 
     // STOMACH and BLADDER fluid levels.

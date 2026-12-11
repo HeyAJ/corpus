@@ -48,7 +48,7 @@ of 720 and under; `TOUCH=1|0` overrides. Output is `<outDir>/<p_|d_><state>.png`
 
 Environment: `CORPUS_URL`, `TOUCH`, `DSF`, `FRESH=1` (do not pre-accept the welcome dialog and the
 first-visit hint; needed for the `welcome` state), `STORAGE=<json file>` (more localStorage entries),
-`PRE=<abs .cjs>` (`async (page) => {}` once after boot), `EACH=<abs .cjs>` (`async (page, name) =>
+`PRE=<abs .cjs>` (`async (page) => {}` once after boot; a layer switched on here is switched OFF again by the reset before the first state, so name the layer in the state instead: `f40+muscles+vessels`), `EACH=<abs .cjs>` (`async (page, name) =>
 {}` before each shot), `ORBIT="dx,dy"` (drag the canvas once before the first shot).
 
 **States.** Combine with `+`, for example `organ_heart+panel_anatomy`. Before every state the
@@ -68,7 +68,10 @@ simulation is NOT reset, so a hurt or changed body stays so; use `reset` to rest
 | `fright` | `FRIGHTEN` 0.9, then 4 s |
 | `alarm` | `HAEMORRHAGE` 2000 mL at 30× until three conditions fire, then 1× |
 | `arrest` | `FORCE_RHYTHM` vfib |
-| `female`, `female28` | `SET_BODY`, and `SET_PREGNANCY` at 28 weeks |
+| `female`, `female28`, `f40` | `SET_BODY`, and `SET_PREGNANCY` at 28 or 40 weeks (`f40` waits for the snapshot to reach 39.5 weeks) |
+| `bones`, `muscles` | switches that layer on and waits 3.5 s for its lazily built geometry |
+| `vessels` | the blood-vessel overlay only (`overlays` is vessels, nerves and hormones) |
+| `glassoff` | the glass body switched off |
 | `reset` | `RESET` the engine |
 | `wait<ms>` as `wait_1500` | wait |
 | `welcome` | nothing, but meaningful only with `FRESH=1` |
@@ -167,11 +170,11 @@ It builds every organ shell as the renderer does (`buildModel` for the organ's r
 `organPosition`, the authored rotation applied, the uterus built at the body's gestational week) and
 needs no browser. About 7 s per body on this machine.
 
-- **Pregnancy displacement is applied** for bodies at six weeks or more, with the same functions
-  `OrganSet.displace` uses, so `f28` and `f40` measure what a visitor sees (the bowel, stomach,
-  liver, gallbladder, pancreas, diaphragm, bladder and abdominal-wall muscles pushed aside for the
-  uterus). The arithmetic is *copied* from `OrganSet.uterusBody`/`displace`; if those change, this
-  copy must change with them.
+- **Pregnancy displacement is applied** for bodies at six weeks or more, by the very functions
+  `OrganSet.displace` calls (`fieldForBody` and `displaceOrganVertices` in
+  `src/render/anatomy/pregnancyDisplacement.ts`: the neck sphere, the organ rotations, every soft
+  organ), so `f28` and `f40` measure what a visitor sees. There is no copy of the arithmetic here
+  any more; the old copy went stale and measured shells nobody sees.
 - **(a)** non-finite vertices per organ.
 - **(b) glass margin**: the worst vertex of each organ against the glass outline, in mm, negative
   inside. The outline is built the way `tests/render/body-outline.test.ts` and `BodyOutline.collect`

@@ -435,6 +435,36 @@ async function applyToken(page, token, ctx) {
     case 'overlays':
       await page.evaluate(() => window.__corpus.store.setState({ vascularVisible: true, nervesVisible: true, hormonesVisible: true }));
       return;
+    // LAYER TOKENS. `resetUi` puts every layer back to its default before each state, so a layer
+    // switched on by a PRE hook was switched off again before the shot was taken. A layer that a
+    // state needs is therefore named in the state itself, where the reset cannot undo it, and
+    // combines with the rest by `+` (`f40+muscles+vessels`). Bones and Muscles are built lazily on
+    // first need, so each waits for its geometry before the next token (and the shot) goes on.
+    case 'bones':
+    case 'muscles':
+      await page.evaluate((layer) => {
+        const s = window.__corpus.store.getState();
+        if (layer === 'bones' ? !s.bonesVisible : !s.musclesVisible) (layer === 'bones' ? s.toggleBones : s.toggleMuscles)();
+      }, token);
+      await page.waitForTimeout(3500);
+      return;
+    case 'vessels':
+      await page.evaluate(() => window.__corpus.store.setState({ vascularVisible: true }));
+      await page.waitForTimeout(800);
+      return;
+    case 'glassoff':
+      await page.evaluate(() => window.__corpus.store.setState({ glassVisible: false }));
+      await page.waitForTimeout(800);
+      return;
+    case 'f40':
+      await page.evaluate(() => {
+        const d = window.__corpus.store.getState().dispatch;
+        d({ type: 'SET_BODY', sex: 'female' });
+        d({ type: 'SET_PREGNANCY', pregnant: true, weeks: 40 });
+      });
+      await waitSnapshot(page, '(s) => !!s && s.reproductive.sex === "female" && s.reproductive.pregnancy.pregnant && s.reproductive.pregnancy.gestationWeeks >= 39.5', null, 30000, 'a 40-week body');
+      await page.waitForTimeout(4000);
+      return;
     case 'fright':
       await page.evaluate(() => window.__corpus.store.getState().dispatch({ type: 'FRIGHTEN', intensity: 0.9 }));
       await page.waitForTimeout(4000);
@@ -491,7 +521,7 @@ async function applyState(page, name) {
  * States that change the SIMULATION rather than the interface. The interface reset between states
  * leaves them alone, so a list such as `alarm,arrest` shows the second on top of the first.
  */
-const SIM_STATES = new Set(['fright', 'alarm', 'arrest', 'female', 'female28', 'reset']);
+const SIM_STATES = new Set(['fright', 'alarm', 'arrest', 'female', 'female28', 'f40', 'reset']);
 
 /** Drag the canvas by dx,dy pixels from its centre (an orbit), as a visitor would with a mouse. */
 async function orbit(page, dx, dy) {

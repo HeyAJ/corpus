@@ -10,7 +10,7 @@ import { fetalFit, gravidBody, type FetalFit } from '../anatomy/models';
 import { activityColour, activityColourBelow } from './activityRamp';
 import { ALARM_HEX } from './alarmOrgans';
 import { amnioticSacRadii } from '../anatomy/atlas/uterus.parts';
-import { displaceArray, fieldMayTouch, isDisplacedOrgan, prepareField, uterusFieldBody, type PreparedField, type UterusBody } from '../anatomy/pregnancyDisplacement';
+import { displaceOrganVertices, fieldForBody, fieldMayTouch, isDisplacedOrgan, type PreparedField } from '../anatomy/pregnancyDisplacement';
 import { ANATOMY, atlasOf } from '../../data/anatomy';
 import { LAYER_LOOK, layerBuildNeeded, layerOrganInBody, layerOrganVisible, noLayers, type LayerFlags, type LayerId } from './layers';
 
@@ -319,7 +319,7 @@ export class OrganSet {
    */
   private readonly displaceQueue = new Set<OrganHandle>();
   /** The prepared pregnancy field of the last week asked for (see `fieldFor`). */
-  private fieldCache: { week: number; field: PreparedField | null } = { week: -1, field: null };
+  private fieldCache: { week: number; sex: string; field: PreparedField | null } = { week: -1, sex: '', field: null };
   /** Which layers are switched on, and the selected organ: together they decide what a layer organ does. */
   private layers: LayerFlags = noLayers();
   private selectedId: OrganId | null = null;
@@ -666,17 +666,12 @@ export class OrganSet {
     return this.body.pregnant ? Math.max(0, Math.round(this.body.gestationWeeks)) : 0;
   }
 
-  /** The push body of the gravid uterus in the world, or null when this body is not drawn with a gravid uterus. */
-  private uterusBody(week: number): UterusBody | null {
-    if (week < 6 || this.body.sex !== 'female') return null;
-    return uterusFieldBody(week);
-  }
-
   /** The prepared field for a week, cached because every organ of one week uses the same one. */
   private fieldFor(week: number): PreparedField | null {
-    if (this.fieldCache.week !== week) {
-      const body = this.uterusBody(week);
-      this.fieldCache = { week, field: body ? prepareField(week, body) : null };
+    // Keyed on the sex too: the field is null for a male body at any week, so a sex switch at an
+    // unchanged week must not keep serving the other body's field.
+    if (this.fieldCache.week !== week || this.fieldCache.sex !== this.body.sex) {
+      this.fieldCache = { week, sex: this.body.sex, field: fieldForBody(this.body.sex, week) };
     }
     return this.fieldCache.field;
   }
@@ -713,8 +708,7 @@ export class OrganSet {
       h.displacedLive = false;
     } else {
       const o = h.basePosition;
-      const rot = this.rotationOf(h);
-      const moved = displaceArray(field, base, live, [o.x, o.y, o.z], rot ? rot.elements : null);
+      const moved = displaceOrganVertices(field, h.def, [o.x, o.y, o.z], base, live);
       h.displacedWeek = week;
       // The bounding sphere of a long structure (a muscle that runs head to pelvis, the trachea)
       // reaches into the push although no vertex of it does: nothing was written that differs from
