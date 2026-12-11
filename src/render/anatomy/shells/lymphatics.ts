@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeParts, tubeAlong, type V3 } from '../sdf';
-import { warpPoint } from '../layout';
+import { warpOffsetY, warpPoint } from '../layout';
 import { TRACHEA_CENTRELINE } from '../paths';
 import { COLUMN_LEVELS, axisZ, shapeOf } from './vertebral_column';
 import { buildCentrelines, type Centreline } from '../../vascular/centrelines';
@@ -159,11 +159,49 @@ interface NodeSpec {
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-/** Nodes strung along a vessel at the fractions `ts`, each moved by `off` (x already signed for the side), sized `s`. */
+/**
+ * The body-frame point that the exploded stack's warp carries to the SCENE point `p`: the inverse of `warpPoint` in y. This exists because the blood-vessel overlay is drawn in the
+ * scene frame WITHOUT the warp, while this organ is `axial` and warps every point it is given. A node strung along a vessel by sampling the centreline and then warping it stood
+ * `warpOffsetY` (25 mm in the abdomen, up to 45 mm in the pelvis) below the vessel it follows; a point that is to appear AT a drawn place has to be authored here as that place's
+ * inverse image, so that `warpPoint(unwarpPoint(p)) = p` and the existing draw path (bean, pipe) needs no second code path.
+ *
+ * The warp is not monotonic inside the diaphragm band (y + offset falls by half again as fast as y rises across 0.110 to 0.135, because the abdominal offset is -25 mm over 25 mm of
+ * height with a smoothstep), so two body heights can map to one scene height there. The root nearest the scene height is returned, found by a 0.5 mm scan and a bisection. Nothing
+ * this organ authors lies in that band's fold (it is the crus and the liver dome, where the nodes of Gray's are not drawn), and the test measures the round trip.
+ */
+export function unwarpPoint(p: V3): V3 {
+  const f = (y: number): number => y + warpOffsetY(y) - p[1];
+  let best: number | null = null;
+  let bestAbs = Infinity;
+  for (let y = p[1] - 0.08; y < p[1] + 0.08; y += 0.0005) {
+    const a = f(y);
+    const b = f(y + 0.0005);
+    if (a === 0 || a * b < 0) {
+      let lo = y;
+      let hi = y + 0.0005;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if (f(lo) * f(mid) <= 0) hi = mid;
+        else lo = mid;
+      }
+      const r = (lo + hi) / 2;
+      if (Math.abs(r - p[1]) < bestAbs) {
+        bestAbs = Math.abs(r - p[1]);
+        best = r;
+      }
+    }
+  }
+  return [p[0], best ?? p[1], p[2]];
+}
+
+/**
+ * Nodes strung along a vessel at the fractions `ts`, each moved by `off` (x already signed for the side), sized `s`. The vessel is the DRAWN one (the overlay's centreline, in the
+ * scene frame) and `off` is a scene-frame offset from it, so the node is authored at the inverse image of that place (see `unwarpPoint`) and appears beside the vessel on screen.
+ */
 function strand(vessel: string, ts: number[], off: V3, s = 1): NodeSpec[] {
   return ts.map((t) => {
     const v = vesselAt(vessel, t);
-    return { c: add(v.p, off), dir: v.dir, s };
+    return { c: unwarpPoint(add(v.p, off)), dir: v.dir, s };
   });
 }
 /** A node at an explicit point with a long axis. */
@@ -229,14 +267,14 @@ export function nodeGroups(): Record<string, NodeSpec[]> {
   // The subcarinal node and the two bronchopulmonary-side nodes sit in the pockets the probe found free between the bronchi, the oesophagus and the left atrium (the model's carina is at y 0.254).
   g.tracheobronchial_nodes = [nodeAt([0.0, 0.234, -0.02], [1, 0, 0], 1.1), nodeAt([0.0085, 0.229, -0.0195], [0, 1, 0]), nodeAt([-0.0155, 0.23, -0.022], [0, 1, 0])];
   g.anterior_mediastinal_nodes = both((s) => [nodeAt(lat(s, 0.012, 0.262, 0.02), [0, 1, 0]), nodeAt(lat(s, 0.02, 0.255, 0.024), [0, 1, 0], 0.9)]);
-  g.posterior_mediastinal_nodes = [0.19, 0.16, 0.135].map((y) => nodeAt([-0.0165, y, columnFront(y) + 0.0045], [0, 1, 0]));
+  g.posterior_mediastinal_nodes = strand('aorta_thoracic', [0.3, 0.55, 0.8], [0.009, 0, -0.006]);
 
   /* --- the abdomen. The lateral aortic (para-aortic, lumbar) nodes lie on each side of the aorta on the psoas and the bodies of the lumbar vertebrae; the preaortic nodes cluster
      round the origins of the three unpaired arteries: coeliac, superior mesenteric and inferior mesenteric. --- */
   // Both strings are tied to the FRONT OF THE COLUMN, not to the aorta's line, because that line is inside the lumbar bodies (see the file comment). The left one sits in the gutter
   // lateral to the bodies, where the pancreas does not reach (probed); the right one is on the front of the bodies between the aorta's line and the vena cava.
-  g.left_lateral_aortic_nodes = [0.045, 0.025, 0.0, -0.02].map((y) => nodeAt([-0.0275, y, -0.0345], [0, 1, 0], 0.9));
-  g.right_lateral_aortic_nodes = [nodeAt([0.021, 0.055, -0.0265], [0, 1, 0], 0.9), nodeAt([0.021, 0.04, -0.0255], [0, 1, 0], 0.9), nodeAt([0.0235, 0.0, -0.0305], [0, 1, 0], 0.9)];
+  g.left_lateral_aortic_nodes = strand('aorta_abdominal', [0.2, 0.4, 0.6, 0.8], [-0.011, 0, 0.0], 0.9);
+  g.right_lateral_aortic_nodes = strand('aorta_abdominal', [0.25, 0.5, 0.75], [0.011, 0, 0.0], 0.9);
   // The model's pancreas hangs down the whole front of the lumbar column and the crura of the diaphragm cover the rest, so there is no room in front of the aorta for the preaortic (coeliac and
   // mesenteric root) nodes where Gray's puts them (probed: every cell between y 0.035 and 0.075 is occupied). The two root nodes are drawn at the RIGHT of the column, in the gutter the probe
   // found free from the crus down to the pelvis (x 0.03 to 0.035, z -0.035 to -0.04), and the intestinal trunk leaves from them. The coeliac nodes are not drawn: stated in the atlas.
