@@ -1700,3 +1700,70 @@ severity order are kept.
 - Shrinking the tags below the type scale (ADR-038).
 - Letting them scroll in place: a scrolled-away alarm is as hidden as a hidden one, and nothing
   says it is there.
+
+## ADR-066 — The lymphatic system is a layer, laid along the vessels
+
+The body had lymphoid organs (spleen, thymus, tonsils, Peyer's patches, appendix) but not the
+system that joins them: no nodes, no trunks, no thoracic duct. A visitor who switched on the
+infection model saw fever and white cells rise, but nothing between the infected tissue and the
+blood.
+
+**The decision.** The lymphatic system is one layer organ, `lymphatics`, under a Lymph row of the
+Layers control. It obeys the same contract as Bones and Muscles: lazy build, its own budget,
+landmark rows for the glass.
+- **Placement.** The regional node groups are laid along this model's own vessel centrelines,
+  as Gray's places nodes along vessels.
+- **The ducts.** The cisterna chyli lies at L1–L2. The thoracic duct runs up through the aortic
+  hiatus and the posterior mediastinum to the left venous angle, and the right lymphatic duct
+  ends at the right one.
+- **The magnified node.** A schematic lymph node shows its internal architecture, as the biceps
+  shows a sarcomere.
+- **The drives** are display signals through the one signal path. The nodes follow the immune
+  activation the infection model already computes. The duct flow follows exertion, the muscle
+  pump of Guyton and Hall. No lymph flow or node size is simulated, and the weights are display
+  choices.
+
+**Rejected.**
+- Redrawing the spleen, thymus and tonsils inside the layer: they exist, and two copies would
+  disagree.
+- Simulating lymph flow from the fluid model: its "inward refill" lumps lymph with capillary
+  reabsorption, and splitting it would need constants that are not sourced here.
+- A node count per group from a textbook: counts vary widely between bodies. The groups are
+  schematic, and the data says so.
+
+## ADR-067 — The organs under the diaphragm ride the breath with it
+
+The diaphragm is carried down 16 mm on inspiration by a display offset, while the liver,
+gallbladder, stomach and spleen stood still. After the contact fixes of rounds 2 and 3, the
+dome dipped up to 16 mm into those organs at every breath. In a real body they descend with it.
+
+**The decision.** The diaphragm and those four organs share ONE rigid display offset, so their
+contact holds through the whole breath. The amplitude stays a display amplitude. The kidneys
+are not carried, because no excursion ratio was found to cite, and a guessed one would break
+the first rule. Reduced motion freezes all five.
+
+**Rejected.**
+- Shrinking the dome's travel until it stops entering the liver: the breath would no longer
+  read at a glance.
+- Moving the kidneys by the same amount: they move less than the liver, and the size of that
+  difference is unsourced here.
+
+**Not done.** The vessel overlay does not follow the breath, so at full inspiration the
+vessels at those organs are up to 16 mm off.
+
+## ADR-068 — The phone's home view fits the body as measured
+
+CLAUDE.md promised that portrait screens pull the camera back so the whole body sits between
+the HUD and the dock. The body has since grown a skull, ears and neck organs, and the bones and
+muscles layers add width and height. In the home view the HUD's readout card covered the head
+(9,460 px² at 390×844).
+
+**The decision.** On portrait screens, `OrbitRig.setHomeFraming` fits the body's MEASURED
+extent into the strip that the MEASURED HUD and bottom bar leave free, and aims at that strip's
+centre. The extent is taken from every drawn organ's geometry, so a layer that is on counts.
+The HUD rects are read the way `Viewer.measureViewport` already read the open panel's. Wide
+screens keep their framing, and the desktop distance is unchanged.
+
+**Rejected.**
+- A fixed pull-back per phone size: the next organ or layer would break it again.
+- Shrinking the HUD further: it is already at the smallest legible scale (ADR-038).

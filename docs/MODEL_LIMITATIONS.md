@@ -1161,14 +1161,62 @@ about a fifth smaller than before.
   chest-wall muscles reach about 2.4 mm into the rib cage, and the liver up to 0.7 mm.
 - The vessel overlay follows the field. The largest growth of a gap between a vessel's end and
   its organ is 1.9 mm.
-- An organ opened in a pregnant body still shows its interior parts where the undisplaced organ
-  was. A fix is in progress.
+- An organ opened in a pregnant body used to show its interior parts where the undisplaced organ
+  was; fixed in round 4 (section 24).
 
-**Breathing.** The diaphragm's breathing offset (16 mm, a display amplitude) moves only the
-diaphragm. So over each breath it dips into the liver and the stomach, which stand still, and the
-contact is exact only at the end of expiration. A fix is in progress.
+**Breathing.** The diaphragm's breathing offset (16 mm, a display amplitude) used to move only
+the diaphragm, so over each breath it dipped into the liver and the stomach. Fixed in round 4 for
+the liver, gallbladder, stomach and spleen (section 24).
 
 **Interface.**
 - On a 1440 × 900 drug page, the quick-dose row's lower edge sits under the pinned Give bar at the
   first scroll position. It scrolls into view.
-- On phones the HUD's readout card covers the head in the home view. A fix is in progress.
+- On phones the HUD's readout card used to cover the head in the home view; fixed in round 4
+  (section 24).
+
+## 24. Audit round 4 and the lymphatic system (2026-12-11)
+
+These are the limits of the fourth round of fixes and of the Lymph layer (ADR-066 to ADR-068).
+
+**The lymphatic system is drawn, not simulated.**
+- The node groups and their node counts are schematic. Their sizes, and the magnified node, are
+  drawing choices.
+- No lymph flow is computed. The duct droplets follow the exertion signal, and the nodes follow
+  the infection model's immune activation, as display weights (Guyton and Hall describe the
+  mechanisms; the weights are not measurements).
+- The vessel overlay has no subclavian vein, so the ducts end at the lowest jugular point beside
+  the trachea, not at a true junction of the jugular and subclavian veins.
+- The overlay's axillary vessels run through the lung and the ribs, so the axillary nodes sit
+  in the free axillary fossa rather than along them. There are no coeliac nodes, and the
+  pre-aortic and iliac nodes sit in the right gutter.
+- The lymph layer takes the exploded stack's abdominal offset and the vessel overlay does not.
+  With both layers on, the abdominal nodes sit up to 25 mm below the vessels they follow. A fix
+  is in progress.
+- Measured against open shells, approximately:
+  - the thoracic duct and the lumbar trunks cross the diaphragm by 2.2 to 2.4 mm, which is the
+    aortic hiatus and the crura;
+  - the common iliac nodes reach 1.3 mm into the left ureter;
+  - the female deep inguinal nodes reach 0.9 mm into the uterus.
+
+**Breathing.**
+- The liver, gallbladder, stomach and spleen ride the diaphragm's 16 mm display offset as one
+  rigid body.
+- The kidneys do not move, because no excursion ratio was found to cite.
+- The vessel overlay does not follow the breath, so at full inspiration the vessels at those
+  organs are up to 16 mm off.
+
+**The phone's home view** fits the measured body on portrait screens only; landscape and wide
+screens keep their earlier framing.
+
+**Pregnancy interiors.**
+- During a time-lapse, an opened organ's parts can lag its shell by a part or two for a few
+  frames.
+- Normals are recomputed only for indexed part geometries.
+
+**Vessels found by this round's probe** (to be fixed):
+- the aortic arch's end lies inside the left lung's shell;
+- the coeliac trunk's end lies 13 mm inside the stomach, so the left gastric artery runs through
+  the stomach from there;
+- the circumflex coronary artery's tip lies inside the left lung;
+- the left renal vein joins the inferior vena cava inside the liver's shell.
+
