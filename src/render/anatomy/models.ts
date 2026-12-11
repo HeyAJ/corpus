@@ -8,6 +8,7 @@ import {
   halfSpace,
   intersect,
   mergeParts,
+  offset,
   polygonise,
   slab,
   smoothSubtract,
@@ -20,8 +21,20 @@ import {
   type V3,
 } from './sdf';
 import { fbm, ridged } from './noise';
-import { SPINAL_CORD_PATH } from './paths';
-import { giPath, giSegment, organDef, warpGeometry } from './layout';
+import {
+  BRONCHUS_LEFT_END as BRONCHUS_LEFT_END_PATH,
+  BRONCHUS_RIGHT_END as BRONCHUS_RIGHT_END_PATH,
+  CARINA as CARINA_PATH,
+  OESOPHAGUS_FLATTEN,
+  OESOPHAGUS_PATH,
+  SPINAL_CORD_PATH,
+  TRACHEA_CENTRELINE,
+  heartCavity,
+  breastDrape,
+  bronchusCorridor,
+  lungHilum,
+} from './paths';
+import { giPath, giSegment, organDef, organPosition, warpGeometry } from './layout';
 import { mouth } from './shells/mouth';
 import { salivaryGlands } from './shells/salivary_glands';
 import { pharynx } from './shells/pharynx';
@@ -88,6 +101,61 @@ function local(points: readonly V3[], origin: V3): [number, number, number][] {
 }
 
 const merge = mergeParts;
+
+/* ------------------------------------------------- neighbours, seen from here */
+
+/**
+ * ONE ORGAN'S FIELD AS ANOTHER ORGAN SEES IT (gx3, 2026-11-27).
+ *
+ * Every organ is authored in its own frame, so two neighbours cannot be compared directly.
+ * This carries a point from `owner`'s frame to the world (its rotation, then its position as
+ * the exploded stack places it) and from there into `other`'s frame, and asks `field`, which
+ * is written in that frame. The result is `other`'s shape in `owner`'s coordinates, which is
+ * what a CONTACT needs: Gray's draws the liver with a gastric impression where the stomach
+ * lies against it, the spleen with gastric and renal impressions, and the adrenal with a
+ * suprarenal pit in the liver, and each of those is exactly "this organ, minus its
+ * neighbour". The audit of 2026-11-27 had found the liver 29 mm inside the stomach, the right
+ * adrenal 12 mm inside the liver and the spleen 9 mm inside the stomach, because each shell
+ * was authored alone. Rotation uses the same Euler order (XYZ) the renderer applies to the
+ * mesh, so what is cut here is what is drawn there. It reads organ placement only; no body
+ * or pregnancy state enters it, which is right for these organs (none moves with either).
+ */
+function seenFrom(owner: string, other: string, field: Sdf): Sdf {
+  const frame = (id: string): THREE.Matrix4 => {
+    const def = organDef(id);
+    const q = new THREE.Quaternion();
+    if (def.rotation) q.setFromEuler(new THREE.Euler(def.rotation[0], def.rotation[1], def.rotation[2], 'XYZ'));
+    return new THREE.Matrix4().compose(organPosition(def), q, new THREE.Vector3(1, 1, 1));
+  };
+  const m = frame(other).invert().multiply(frame(owner));
+  const e = m.elements;
+  return (x, y, z) =>
+    field(
+      e[0] * x + e[4] * y + e[8] * z + e[12],
+      e[1] * x + e[5] * y + e[9] * z + e[13],
+      e[2] * x + e[6] * y + e[10] * z + e[14],
+    );
+}
+
+/**
+ * The clear space left between two organs that touch, metres. Organs in life are separated by
+ * serosa and a film of fluid, and the marching-cubes mesh of each differs from its field by a
+ * fraction of a millimetre, so the cut is made this much deeper than the contact. A display
+ * choice, not an anatomical measurement.
+ */
+const CONTACT_GAP = 0.0008;
+
+/** The edge of a contact cut is rounded over about this much, metres: a display choice. */
+const CONTACT_ROUND = 0.004;
+
+/** `own` with each neighbour in `cutters` pressed out of it, leaving CONTACT_GAP between them. */
+function pressedBy(own: Sdf, cutters: Sdf[]): Sdf {
+  // The polynomial smooth subtraction gives material back near the crease (by k / 4 at most),
+  // so the cutter is grown by that much as well; without it a vertex at the crease still
+  // lies a quarter of CONTACT_ROUND inside the neighbour.
+  const grow = CONTACT_GAP + CONTACT_ROUND * 0.25;
+  return smoothSubtract(CONTACT_ROUND, own, offset(union(...cutters), grow));
+}
 
 /* ------------------------------------------------------------------ brain */
 
@@ -244,23 +312,39 @@ function spinalCord(): THREE.BufferGeometry {
 function thyroid(): THREE.BufferGeometry {
   const field = smoothUnion(
     0.004,
-    ellipsoid([0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
-    ellipsoid([-0.0165, 0.004, -0.004], [0.009, 0.022, 0.0085]),
-    capsule([-0.012, -0.008, 0.006], [0.012, -0.008, 0.006], 0.0045), // isthmus, across the trachea
+    // LOBES MOVED OUT 1.5 MM AND NARROWED 1.5 MM ON THE MEDIAL SIDE IN AUDIT ROUND 3 (hn): centre x 0.0165
+    // to 0.0185 and rx 0.009 to 0.0075 move the lateral edge 0.5 mm out (0.0255 to 0.026) and the medial edge
+    // from 0.0075 to 0.011, because the audit found the lobes 2.6 to 3.1 mm into the trachea (radius
+    // 0.0098) at scene y 0.326 to 0.332. Gray's 42nd: each lobe lies against the side of the trachea and
+    // larynx, so the medial face now rests on the tracheal wall instead of inside it. The atlas
+    // (atlas/thyroid.parts.ts LOBE_X) moved with it. A drawing choice, not a measurement.
+    ellipsoid([0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
+    ellipsoid([-0.0185, 0.004, -0.004], [0.0075, 0.022, 0.0085]),
+    // Isthmus, across the FRONT of the trachea. MOVED 4 MM FORWARD AND THINNED 0.7 MM IN AUDIT ROUND 3 (hn): at z 0.006 its
+    // back face was 4.3 mm inside the tracheal wall at scene y 0.3186 (the trachea's front wall is at
+    // z 0.0117 there: centreline z 0.0019 plus radius 0.0098). Gray's 42nd: the isthmus lies over the
+    // second to fourth tracheal rings, ANTERIOR to them, so its back face now rests on the wall
+    // (z 0.0125 after the smooth union's blend, a display choice; the 1.1 mm ring ridges stay clear).
+    capsule([-0.012, -0.008, 0.0102], [0.012, -0.008, 0.0102], 0.0038),
   );
-  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.012], { cell: 0.0018 });
+  return polygonise(field, [-0.028, -0.02, -0.014], [0.028, 0.028, 0.018], { cell: 0.0018 });
 }
 
 /* ----------------------------------------------------------------- thymus */
 
 function thymus(): THREE.BufferGeometry {
+  // AUDIT ROUND 3 (hn): the thymus was 5.6 mm inside the heart (and the heart 4.3 mm inside it). Gray's
+  // 42nd: it lies in the anterior mediastinum on the pericardium and in FRONT of the great vessels, so the
+  // lobes are carried 3 mm forward (the sternum's back face is about 7 mm further on), shortened from a
+  // 30 mm to a 26 mm half-length and raised (right 8.5 mm, left 4.5 mm above the organ's origin) so the
+  // lower tips clear the heart's top. Drawing choices, not measurements; atlas/thymus.parts.ts follows.
   const lobes = smoothUnion(
     0.006,
-    ellipsoid([0.011, 0.002, 0], [0.013, 0.03, 0.0065]),
-    ellipsoid([-0.011, -0.002, 0], [0.013, 0.03, 0.0065]),
+    ellipsoid([0.011, 0.0085, 0.003], [0.013, 0.026, 0.0065]),
+    ellipsoid([-0.011, 0.0045, 0.003], [0.013, 0.026, 0.0065]),
   );
   const field = displacedNear(lobes, (x, y, z) => 0.0011 * fbm(x, y, z, 210, 2), 0.006);
-  return polygonise(field, [-0.026, -0.034, -0.009], [0.026, 0.034, 0.009], { cell: 0.0022 });
+  return polygonise(field, [-0.026, -0.034, -0.009], [0.026, 0.042, 0.013], { cell: 0.0022 });
 }
 
 /* ------------------------------------------------------------------ heart */
@@ -325,12 +409,14 @@ function lung(side: -1 | 1): THREE.BufferGeometry {
   f = smoothSubtract(0.014, f, halfSpace([med * 0.042, 0, 0], [med, 0, 0]));
   // Base: hollowed by the dome of the diaphragm.
   f = smoothSubtract(0.012, f, ellipsoid([med * 0.03, -0.165, 0.0], [0.11, 0.07, 0.1]));
-  // Cardiac impression - deep on the left, where it becomes the notch.
-  f = left
-    ? smoothSubtract(0.012, f, ellipsoid([med * 0.062, -0.04, 0.03], [0.04, 0.055, 0.046]))
-    : smoothSubtract(0.012, f, ellipsoid([med * 0.066, -0.035, 0.022], [0.034, 0.045, 0.04]));
+  // Cardiac impression: the heart itself, grown by the pericardial and pleural gap, subtracted from
+  // the lung (Gray's: deep on the left, where it becomes the cardiac notch, shallower on the right).
+  // THE OLD ONE WAS A FREE ELLIPSOID, and the heart sat 33 mm inside the left lung; see paths.ts.
+  f = smoothSubtract(0.006, f, heartCavity(left ? 'lung_l' : 'lung_r'));
+  // The main bronchus lies in the mediastinum, in a groove on the lung's medial face (paths.ts).
+  f = smoothSubtract(0.004, f, bronchusCorridor(left ? 'lung_l' : 'lung_r'));
   // Hilum: where the bronchus and the vessels enter.
-  f = smoothSubtract(0.006, f, sphere([med * 0.047, 0.012, -0.004], 0.014));
+  f = smoothSubtract(0.006, f, sphere(lungHilum(side), 0.014));
 
   // Oblique fissure: high at the back, low at the front.
   const obliquePoint: V3 = [0, 0.012, 0];
@@ -349,21 +435,17 @@ function lung(side: -1 | 1): THREE.BufferGeometry {
 
 /* ---------------------------------------------------------------- trachea */
 
-/** Carina and the ends of the two main bronchi, body coordinates. Shared with the airway detail. */
-export const CARINA: V3 = [0, 0.254, 0.004];
-export const BRONCHUS_RIGHT_END: V3 = [0.03, 0.228, -0.002];
-export const BRONCHUS_LEFT_END: V3 = [-0.03, 0.222, -0.002];
+/**
+ * Carina and the ends of the two main bronchi, body coordinates. Shared with the airway detail.
+ * They live in paths.ts now (the trachea was brought back behind the aortic root, see there) and
+ * are re-exported here so the atlas files keep importing them from this module.
+ */
+export const CARINA: V3 = CARINA_PATH;
+export const BRONCHUS_RIGHT_END: V3 = BRONCHUS_RIGHT_END_PATH;
+export const BRONCHUS_LEFT_END: V3 = BRONCHUS_LEFT_END_PATH;
 
 function trachea(): THREE.BufferGeometry {
-  const trunk = chain(
-    [
-      [0, 0.352, 0],
-      [0, 0.32, 0.002],
-      [0, 0.285, 0.004],
-      [CARINA[0], CARINA[1], CARINA[2]],
-    ],
-    0.0098,
-  );
+  const trunk = chain(TRACHEA_CENTRELINE, 0.0098);
   // Sixteen to twenty C-shaped cartilage rings: ridges on the front and sides only,
   // because the back wall is muscle (it is what lets a swallowed bolus bulge forward).
   const ringed = displaced(trunk, (_x, y, z) => {
@@ -382,7 +464,10 @@ function trachea(): THREE.BufferGeometry {
     capsule(CARINA, BRONCHUS_RIGHT_END, 0.0078, 0.0068),
     capsule(CARINA, BRONCHUS_LEFT_END, 0.0068, 0.006),
   );
-  return polygonise(field, [-0.04, 0.212, -0.014], [0.04, 0.38, 0.022], { cell: 0.002 });
+  // The box follows the airway: it reaches back to z -0.04 (the lower trachea now inclines behind the
+  // aortic root, paths.ts), down to y 0.196 and out to x -0.08 (the left main bronchus now ends at the
+  // left hilum). The old box stopped at z -0.014 and would have clipped the trachea open.
+  return polygonise(field, [-0.08, 0.196, -0.04], [0.045, 0.38, 0.022], { cell: 0.002 });
 }
 
 /* -------------------------------------------------------------- diaphragm */
@@ -400,7 +485,134 @@ export function diaphragmHeight(x: number, z: number): number {
   // Smooth maximum, so the saddle between the domes is rounded rather than creased.
   const k = 0.012;
   const h = Math.max(k - Math.abs(right - left), 0) / k;
-  return Math.max(right, left) + h * h * k * 0.25;
+  return Math.max(right, left) + h * h * k * 0.25 + organLift(x, z);
+}
+
+/**
+ * THE SHEET RESTS ON THE LIVER AND THE STOMACH (audit round 3, hn). The two analytic domes above
+ * were fitted long before the liver and the stomach were reshaped, and the audit found the sheet
+ * 9.4 mm inside the liver (the left lobe's anterior-superior surface, x -0.008, z 0.034 in this
+ * organ's frame) and 9.1 mm inside the stomach (the fundus, x -0.014, z -0.009), with the liver
+ * and stomach top surfaces standing up to 13 mm above the sheet. Gray's 42nd: the diaphragm
+ * is domed over the liver (the right dome) and over the fundus of the stomach (the left), and
+ * the liver's diaphragmatic surface and the gastric fundus are in contact with it. The shells of
+ * the liver and the stomach were reshaped in the last round, so THE DIAPHRAGM is reshaped here,
+ * as the audit rule asks (prefer the smaller, less connected structure).
+ *
+ * HOW. `LIFT_MM` is a hand-held table in the manner of the skull's FLOOR_MM: on a 10 mm grid in this
+ * organ's own frame it holds how far the highest liver or stomach vertex within 7.5 mm of the node
+ * stands above the analytic domes, plus 0.8 mm so that the sheet's triangles, which span about 8 mm,
+ * stay clear between their vertices (measured by tests/qa/geometry.ts; a display margin, not an
+ * anatomical number). Bilinear between nodes, zero outside the table. The numbers are tenths
+ * of a millimetre. REGENERATE IT, do not edit it by hand, if the liver or the stomach is reshaped
+ * again: nothing else notices that they drifted.
+ *
+ * OVER THE BREATH. The viewer carries the whole diaphragm (shell and interior) down by up to
+ * 0.016 m x inflation (`DIAPHRAGM_DISPLAY_TRAVEL_M`, Viewer.applySnapshotToScene), a rigid display
+ * offset that is zero at end-expiration. The contact above holds at that pose only: on inspiration
+ * the sheet descends into a liver and a stomach that do not move, by the same distance, so the
+ * overlap returns, up to 16 mm at inflation 1. That is a limitation of the display offset, stated
+ * in the limitations, and the offset was not changed.
+ */
+const LIFT_X0 = -0.05;
+const LIFT_Z0 = -0.03;
+const LIFT_STEP = 0.01;
+const LIFT_MM10: readonly (readonly number[])[] = [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 85, 125, 89, 0, 0, 0, 0, 0, 0, 0, 0, 2, 18, 22, 0, 0],
+  [0, 4, 29, 113, 125, 99, 0, 0, 0, 0, 0, 0, 0, 0, 19, 27, 35, 13, 0],
+  [0, 15, 40, 76, 107, 42, 0, 0, 0, 0, 0, 0, 0, 5, 27, 34, 37, 17, 0],
+  [0, 11, 34, 45, 85, 65, 0, 0, 0, 0, 0, 0, 0, 6, 27, 47, 47, 18, 0],
+  [0, 0, 22, 91, 114, 97, 15, 0, 0, 0, 0, 0, 0, 4, 31, 47, 47, 0, 0],
+  [0, 0, 57, 108, 133, 111, 26, 0, 0, 0, 0, 0, 0, 4, 23, 31, 26, 0, 0],
+  [0, 0, 54, 108, 133, 111, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 37, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+];
+/** How far the sheet is raised at (x, z) to rest on the liver and the stomach, metres. */
+function organLift(x: number, z: number): number {
+  const fx = (x - LIFT_X0) / LIFT_STEP;
+  const fz = (z - LIFT_Z0) / LIFT_STEP;
+  const i = Math.floor(fx);
+  const j = Math.floor(fz);
+  if (i < 0 || j < 0 || j >= LIFT_MM10.length - 1 || i >= LIFT_MM10[0].length - 1) return 0;
+  const u = fx - i;
+  const v = fz - j;
+  const a = LIFT_MM10[j][i] * (1 - u) + LIFT_MM10[j][i + 1] * u;
+  const b = LIFT_MM10[j + 1][i] * (1 - u) + LIFT_MM10[j + 1][i + 1] * u;
+  return ((a * (1 - v) + b * v) / 10) * 0.001;
+}
+
+/**
+ * THE SHEET AND THE CRURA STOP AT THE FRONT OF THE SPINE (audit round 3, hn). The footprint reaches
+ * 0.08 m behind its centre, which put its midline back part (the median arcuate region) up to 4 mm inside
+ * the vertebral column, and the two crura ran 30 to 45 mm BEHIND the vertebral bodies, through the
+ * canal. Gray's 42nd: the crura arise from the ANTERIOR surfaces of the bodies and intervertebral discs
+ * of the upper lumbar vertebrae (the right from L1-L3, the left from L1-L2), and the median arcuate
+ * ligament arches across the front of the aorta at the level of the body of T12/L1; the aorta and the
+ * thoracic duct pass between the crura and the spine. So the diaphragm is IN FRONT of the vertebral
+ * bodies, never behind them. That row of the audit is therefore a defect and not the crural
+ * attachment: the attachment is a contact on the front face, and the sheet had gone through it.
+ *
+ * `SPINE_FACE_Z` is the front-most vertex of the vertebral column shell within 12 mm of the midline, by
+ * 10 mm band of scene y (measured on the shell with tests/qa tooling; hand-held like FLOOR_MM in
+ * shells/skull.ts, so REGENERATE it if the column moves). Linear between rows. The rows are
+ * conservative (the front-most vertex of a band, so a disc bulge counts).
+ */
+const SPINE_FACE_Z: readonly (readonly [number, number])[] = [
+  [-0.04, -0.029],
+  [-0.02, -0.0277],
+  [0, -0.0289],
+  [0.02, -0.0318],
+  [0.04, -0.0359],
+  [0.06, -0.038],
+  [0.08, -0.0418],
+  [0.1, -0.0437],
+];
+/** Gap kept between the vertebral face and the diaphragm, metres: a display margin (1.5 mm: 0.4 mm of it was eaten by the 20 mm spacing of the table below), not an anatomical number. */
+const SPINE_GAP_M = 0.0015;
+export function spineFaceZ(yScene: number): number {
+  const t = SPINE_FACE_Z;
+  if (yScene <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) {
+    if (yScene <= t[i][0]) {
+      const f = (yScene - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+      return t[i - 1][1] + f * (t[i][1] - t[i - 1][1]);
+    }
+  }
+  return t[t.length - 1][1];
+}
+/**
+ * Where a footprint point (x, z) of the sheet really lies front to back: the same z, unless it is
+ * within a vertebral body's width of the midline and would be behind the spine's front face, in which
+ * case it is pressed forward onto the face. Full effect within 17.5 mm of the midline (the lumbar
+ * body's half-width in shells/vertebral_column.ts; the thoracic body is 12.5 mm), fading out by 32 mm so
+ * that the sheet's far sides still reach back to the ribs as the costal part does. Used by the shell
+ * and by every interior part that is laid on the sheet, so they cannot drift apart.
+ */
+export function diaphragmZ(x: number, z: number): number {
+  const origin = organPosition(organDef('diaphragm'));
+  const floor = spineFaceZ(origin.y + diaphragmHeight(x, z)) + SPINE_GAP_M - origin.z;
+  const t = Math.max(0, Math.min(1, (Math.abs(x) - 0.0175) / (0.032 - 0.0175)));
+  const w = 1 - t * t * (3 - 2 * t);
+  return z + w * Math.max(0, floor - z);
+}
+/**
+ * One crus's centreline: from the sheet, down the FRONT of the vertebral bodies, to its lumbar
+ * attachment. Each point sits half a tube radius plus the display gap in front of the face (`r(t)` is the
+ * tube's radius at that parameter, passed by the caller because the shell's crus is thicker than the
+ * atlas's), so the crus rests on the bone and does not enter it. The right crus is the longer (Gray's).
+ */
+export function crusPath(s: number, bottom: number, r: (t: number) => number): V3[] {
+  const origin = organPosition(organDef('diaphragm'));
+  const at = (t: number, x: number, y: number): V3 => [
+    x,
+    y,
+    spineFaceZ(origin.y + y) + r(t) + 1.5 * SPINE_GAP_M - origin.z, // 1.5 times the sheet's gap: the lumbar face bulges where the table is coarsest
+  ];
+  const top = diaphragmHeight(s * 0.011, diaphragmZ(s * 0.011, -0.07));
+  return [at(0, s * 0.011, top), at(0.5, s * 0.009, bottom * 0.5 - 0.0), at(1, s * 0.008, bottom)];
 }
 
 /** Semi-axes of the diaphragm's footprint: it is as wide as the two lungs and about as deep. */
@@ -418,7 +630,7 @@ export const DIAPHRAGM_FOOTPRINT: readonly [number, number] = [0.118, 0.08];
 function diaphragm(): THREE.BufferGeometry {
   const rings = 14;
   const sectors = 48;
-  const positions: number[] = [0, diaphragmHeight(0, 0), 0];
+  const positions: number[] = [0, diaphragmHeight(0, 0), diaphragmZ(0, 0)];
   for (let r = 1; r <= rings; r++) {
     // Rings bunch toward the rim, where the sheet turns down most steeply.
     const f = Math.pow(r / rings, 0.8);
@@ -426,7 +638,7 @@ function diaphragm(): THREE.BufferGeometry {
       const theta = (a / sectors) * TAU;
       const x = DIAPHRAGM_FOOTPRINT[0] * f * Math.cos(theta);
       const z = DIAPHRAGM_FOOTPRINT[1] * f * Math.sin(theta);
-      positions.push(x, diaphragmHeight(x, z), z);
+      positions.push(x, diaphragmHeight(x, z), diaphragmZ(x, z));
     }
   }
   const indices: number[] = [];
@@ -444,21 +656,83 @@ function diaphragm(): THREE.BufferGeometry {
   sheet.setIndex(indices);
   sheet.computeVertexNormals();
 
-  // The two crura that anchor it to the lumbar spine; the right is the longer.
+  // The two crura that anchor it to the lumbar spine; the right is the longer. They lie on the FRONT
+  // of the vertebral bodies (see `crusPath`): they used to run through the vertebral canal.
   const crus = (s: number, bottom: number) =>
-    tubeAlong(
-      [
-        [s * 0.014, diaphragmHeight(s * 0.014, -0.07), -0.07],
-        [s * 0.011, -0.05, -0.064],
-        [s * 0.008, bottom, -0.058],
-      ],
-      (t) => 0.006 - 0.0025 * t,
-      { tubular: 16, radial: 7 },
-    );
-  return merge([sheet, crus(1, -0.098), crus(-1, -0.084)]);
+    tubeAlong(crusPath(s, bottom, (t) => 0.0045 - 0.002 * t), (t) => 0.0045 - 0.002 * t, { tubular: 16, radial: 7 });
+  return merge([sheet, crus(1, -0.075), crus(-1, -0.065)]);
 }
 
 /* ------------------------------------------------------------- oesophagus */
+
+/**
+ * The oesophagus's path, as `tubeAlong` sweeps it: the authored points and nothing else. The
+ * thoracic part is `OESOPHAGUS_PATH` in paths.ts (moved back behind the heart, see there); it
+ * replaces the organs.json centreline, which still feeds GiBolus.ts.
+ */
+export const OESOPHAGUS_POINTS: readonly V3[] = OESOPHAGUS_PATH;
+
+/**
+ * Flatten the thoracic oesophagus front to back about its own centreline, in place.
+ *
+ * `OESOPHAGUS_FLATTEN` gives a front-to-back scale by height (1 where there is room). Every vertex
+ * is moved toward the centreline's z at its own height by that scale, and away from its x by
+ * `1 + 0.5 (1 - scale)`. The centre is the Catmull-Rom curve `tubeAlong` uses (sampled densely and
+ * read by height, since the oesophagus never turns back upward), not the straight lines between
+ * nodes, so a vertex's offset is measured from the true axis. The atlas applies the same function
+ * to every part (atlas/oesophagus.parts.ts), so the layers stay inside the flattened wall.
+ */
+const flattenCentre = (() => {
+  let samples: { y: number; x: number; z: number }[] | null = null;
+  return (y: number): { x: number; z: number } => {
+    if (samples === null) {
+      const curve = new THREE.CatmullRomCurve3(OESOPHAGUS_POINTS.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.5);
+      samples = curve.getSpacedPoints(400).map((p) => ({ y: p.y, x: p.x, z: p.z }));
+    }
+    // samples run top to bottom (y falls); find the bracketing pair by bisection.
+    let lo = 0;
+    let hi = samples.length - 1;
+    if (y >= samples[0].y) return samples[0];
+    if (y <= samples[hi].y) return samples[hi];
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (samples[m].y >= y) lo = m;
+      else hi = m;
+    }
+    const f = (samples[lo].y - y) / (samples[lo].y - samples[hi].y || 1);
+    return { x: samples[lo].x + (samples[hi].x - samples[lo].x) * f, z: samples[lo].z + (samples[hi].z - samples[lo].z) * f };
+  };
+})();
+
+function flattenScale(y: number): number {
+  const t = OESOPHAGUS_FLATTEN;
+  if (y >= t[0][0]) return t[0][1];
+  for (let i = 0; i < t.length - 1; i++) {
+    if (y <= t[i][0] && y >= t[i + 1][0]) {
+      const f = (t[i][0] - y) / (t[i][0] - t[i + 1][0]);
+      // Smoothstep, so the squeeze eases in and out instead of creasing at each node.
+      const e = f * f * (3 - 2 * f);
+      return t[i][1] + (t[i + 1][1] - t[i][1]) * e;
+    }
+  }
+  return t[t.length - 1][1];
+}
+
+export function flattenOesophagus(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const sz = flattenScale(y);
+    if (sz === 1) continue;
+    const c = flattenCentre(y);
+    const sx = 1 + 0.5 * (1 - sz);
+    pos.setX(i, c.x + (pos.getX(i) - c.x) * sx);
+    pos.setZ(i, c.z + (pos.getZ(i) - c.z) * sz);
+  }
+  pos.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 function oesophagus(): THREE.BufferGeometry {
   // THE TOP WAS AN EXTRA POINT, [0.002, 0.37, -0.014], AND IS GONE. It had two faults. It tipped
@@ -468,14 +742,18 @@ function oesophagus(): THREE.BufferGeometry {
   // bodies, now back at their real depth (paths.ts), leave no room: the tube starts at the data's
   // own first point (y 0.352, z -0.02) and the pharynx, which has a front-to-back span that can
   // follow the bone, takes over above it (shells/pharynx.ts).
-  const points: [number, number, number][] = [...giSegment('oesophagus')];
+  //
+  // THE THORACIC PART WAS MOVED BACK AND FLATTENED (gx1, 2026-11-27): it lay 8 mm inside the heart's
+  // back. The new points and the reasons are in paths.ts `OESOPHAGUS_PATH`; the flattening is
+  // `flattenOesophagus` above.
+  const points: [number, number, number][] = OESOPHAGUS_POINTS.map((p) => [p[0], p[1], p[2]]);
   const g = tubeAlong(
     points,
     // Narrowed at each end by its sphincters; the lower one is what reflux gets past.
     (t) => 0.0086 * (1 - 0.28 * Math.exp(-Math.pow((t - 0.97) / 0.035, 2)) - 0.2 * Math.exp(-Math.pow(t / 0.04, 2))),
     { tubular: 90, radial: 12 },
   );
-  return warpGeometry(g);
+  return warpGeometry(flattenOesophagus(g));
 }
 
 /* ------------------------------------------------------------------ liver */
@@ -485,7 +763,7 @@ function oesophagus(): THREE.BufferGeometry {
  * sloping visceral surface, the notch of the falciform ligament on the front and the
  * groove the inferior vena cava runs in at the back.
  */
-function liver(): THREE.BufferGeometry {
+function liverBaseField(): Sdf {
   let f = smoothUnion(
     0.03,
     ellipsoid([0.03, 0.0, -0.005], [0.062, 0.062, 0.058]),
@@ -499,14 +777,51 @@ function liver(): THREE.BufferGeometry {
   f = smoothSubtract(0.004, f, capsule([-0.02, 0.052, 0.046], [-0.022, -0.03, 0.04], 0.004));
   // Groove for the inferior vena cava.
   f = smoothSubtract(0.006, f, capsule([-0.012, 0.062, -0.046], [-0.012, -0.03, -0.05], 0.012));
-  const field = displacedNear(f, (x, y, z) => 0.0012 * fbm(x, y, z, 55, 2), 0.011);
+  return f;
+}
+
+/**
+ * WHAT PRESSES INTO THE LIVER, in the liver's frame (gx3, 2026-11-27). The liver was authored
+ * as a free ellipsoid pair and the stomach, right kidney and right adrenal as free shapes, so
+ * the audit found the left lobe 29 mm inside the stomach, the right adrenal 12 mm inside the
+ * liver and the right kidney 5.6 mm inside it. Gray's gives each of these a surface on the
+ * liver: the gastric impression on the visceral surface of the left lobe, the renal
+ * impression on the right lobe behind, and the suprarenal impression beside the groove of
+ * the inferior vena cava. The right adrenal is NOT surrounded by liver: it lies behind it,
+ * in contact with the bare area, so the cutter for it is the gland plus a channel running
+ * straight back (-z) from its centre, which opens the pit to the posterior surface instead of
+ * leaving a closed cavity inside the organ. The channel radius is the gland's own half height
+ * rounded up (a display choice).
+ */
+export function liverCutters(): Sdf[] {
+  const behind = capsule([0, 0, 0], [0, 0, -0.08], 0.012);
+  return [
+    seenFrom('liver', 'stomach', stomachField()),
+    seenFrom('liver', 'kidney_r', kidneyField(1)),
+    seenFrom('liver', 'adrenal_r', union(adrenalField(1), behind)),
+    // The gallbladder lies in its fossa on the visceral surface, in contact and not inside: the audit found its
+    // fundus and body 3.3 mm inside the liver (the liver's own fossa sphere is smaller than the sac).
+    seenFrom('liver', 'gallbladder', gallbladderField()),
+  ];
+}
+
+/** The liver's shell field without its fine texture, with the contacts pressed in. */
+export function liverField(): Sdf {
+  return pressedBy(liverBaseField(), liverCutters());
+}
+
+function liver(): THREE.BufferGeometry {
+  const textured = displacedNear(liverBaseField(), (x, y, z) => 0.0012 * fbm(x, y, z, 55, 2), 0.011);
+  // The contacts are cut AFTER the texture so the surface the neighbour touches is the
+  // neighbour's own shape and not that shape plus 1.2 mm of noise.
+  const field = pressedBy(textured, liverCutters());
   return polygonise(field, [-0.112, -0.07, -0.068], [0.098, 0.068, 0.062], { cell: 0.004 });
 }
 
 /* ------------------------------------------------------------ gallbladder */
 
-function gallbladder(): THREE.BufferGeometry {
-  const field = smoothUnion(
+export function gallbladderField(): Sdf {
+  return smoothUnion(
     0.003,
     chain(
       [
@@ -518,7 +833,10 @@ function gallbladder(): THREE.BufferGeometry {
     ),
     capsule([-0.01, 0.016, -0.006], [-0.02, 0.026, -0.012], 0.0028, 0.0022), // cystic duct
   );
-  return polygonise(field, [-0.026, -0.04, -0.018], [0.022, 0.032, 0.028], { cell: 0.002 });
+}
+
+function gallbladder(): THREE.BufferGeometry {
+  return polygonise(gallbladderField(), [-0.026, -0.04, -0.018], [0.022, 0.032, 0.028], { cell: 0.002 });
 }
 
 /* ---------------------------------------------------------------- stomach */
@@ -528,16 +846,19 @@ function gallbladder(): THREE.BufferGeometry {
  * swallowed is always drawn inside it: cardia, a fundus that domes above the cardia,
  * body, antrum and a narrow pylorus that ends to the RIGHT of the midline.
  */
-function stomach(): THREE.BufferGeometry {
+export function stomachField(): Sdf {
   const origin = organDef('stomach').position;
   const line = local(giSegment('stomach'), origin);
   const fundus = local([[-0.052, 0.094, 0.002]], origin)[0];
-  const field = smoothUnion(
+  return smoothUnion(
     0.012,
     chain(line, [0.011, 0.022, 0.031, 0.032, 0.028, 0.02, 0.009]),
     sphere(fundus, 0.027),
   );
-  return polygonise(field, [-0.066, -0.066, -0.04], [0.068, 0.07, 0.044], { cell: 0.0036 });
+}
+
+function stomach(): THREE.BufferGeometry {
+  return polygonise(stomachField(), [-0.066, -0.066, -0.04], [0.068, 0.07, 0.056], { cell: 0.0036 });
 }
 
 /* --------------------------------------------------------------- pancreas */
@@ -551,55 +872,123 @@ export const PANCREAS_PATH: [number, number, number][] = [
   [0.022, -0.02, -0.024],
 ];
 
-function pancreas(): THREE.BufferGeometry {
-  const gland = smoothUnion(
+/** The pancreas as a plain field, before its lobulation: the chain of the gland and the uncinate hook. */
+export function pancreasGlandField(): Sdf {
+  return smoothUnion(
     0.006,
     chain(PANCREAS_PATH, [0.008, 0.011, 0.0125, 0.0115, 0.019]),
     ellipsoid([0.01, -0.036, -0.027], [0.012, 0.009, 0.008]), // uncinate process
   );
-  // Lobulated: the pancreas has no capsule to smooth it over.
-  const field = displacedNear(gland, (x, y, z) => 0.0016 * fbm(x, y, z, 180, 2), 0.008);
-  return polygonise(field, [-0.088, -0.05, -0.05], [0.046, 0.04, -0.004], { cell: 0.0026 });
+}
+
+/**
+ * WHAT PRESSES INTO THE PANCREAS (gx3, 2026-11-27). Gray's: the body and tail lie in front of
+ * the left kidney and adrenal and the neck in front of the portal vein, the aorta and the
+ * vertebral bodies, with the stomach in FRONT of the gland across the lesser sac, and the tail
+ * ends at the splenic hilum. The audit found the gland 11 mm inside the left kidney and the
+ * vertebral column 10 mm inside it. Most of that was a depth problem: the gland sat at the
+ * same z as the front of the lumbar bodies and the kidney (about -29 mm), with the stomach's
+ * back wall pressed on it from the front. The whole organ now sits 12 mm further forward (its
+ * `layoutOffset` in organs.json) and the stomach 12 mm forward over the body, so the gland has
+ * a slot between them; what is left of the contact is pressed in here. The vertebral column
+ * is not a field this file can read, and no longer touches the gland.
+ */
+export function pancreasCutters(): Sdf[] {
+  // The duodenum is part of the small-bowel tube, which has no field of its own, so it is
+  // rebuilt here as a chain along its authored centreline at the tube's own calibre (the
+  // first term of `intestineSmall`, 0.0122 m, with the 3.5 % ripple added) plus 1 mm for the
+  // gap between the spline the shell follows and the straight chords this chain follows. The
+  // gut centrelines are in unexploded body coordinates and the pancreas frame is the same
+  // frame moved 12 mm forward (its layoutOffset), so the path is shifted back by that much.
+  // Gray's: the head lies in the concavity of the C of the duodenum, in contact with its
+  // inner wall; the audit found the two 8 to 9 mm inside each other.
+  const forward = organDef('pancreas').layoutOffset[2];
+  const duodenum = chain(local(giSegment('duodenum'), [0, 0, forward]), 0.0122 * 1.035 + 0.002);
+  return [
+    seenFrom('pancreas', 'stomach', stomachField()),
+    seenFrom('pancreas', 'kidney_l', kidneyField(-1)),
+    seenFrom('pancreas', 'spleen', spleenField()),
+    duodenum,
+  ];
+}
+
+/** The pancreas's field without its lobulation, with the contacts pressed in; the atlas draws its parts inside it. */
+export function pancreasField(): Sdf {
+  return pressedBy(pancreasGlandField(), pancreasCutters());
+}
+
+function pancreas(): THREE.BufferGeometry {
+  // Lobulated: the pancreas has no capsule to smooth it over. The contacts are cut after the
+  // lobulation so the neighbour's surface is the neighbour's own.
+  const lobulated = displacedNear(pancreasGlandField(), (x, y, z) => 0.0016 * fbm(x, y, z, 180, 2), 0.008);
+  const field = pressedBy(lobulated, pancreasCutters());
+  return polygonise(field, [-0.088, -0.05, -0.05], [0.046, 0.04, 0.02], { cell: 0.0026 });
 }
 
 /* ----------------------------------------------------------------- spleen */
 
-function spleen(): THREE.BufferGeometry {
+export function spleenField(): Sdf {
   let f: Sdf = ellipsoid([0, 0, 0], [0.027, 0.05, 0.021]);
   // Visceral surface and hilum, facing forward and toward the midline.
   f = smoothSubtract(0.012, f, ellipsoid([0.03, 0, 0.012], [0.02, 0.04, 0.016]));
   // The notches on its superior border - the feature a palpating hand looks for.
   f = smoothSubtract(0.003, f, sphere([-0.004, 0.03, 0.022], 0.006));
   f = smoothSubtract(0.003, f, sphere([-0.006, 0.012, 0.024], 0.005));
-  return polygonise(f, [-0.03, -0.054, -0.025], [0.03, 0.054, 0.025], { cell: 0.0028 });
+  return f;
+}
+
+/**
+ * WHAT PRESSES INTO THE SPLEEN (gx3, 2026-11-27): Gray's gives the spleen a gastric
+ * impression (the stomach's fundus and upper body against its visceral surface) and a renal
+ * impression (the upper pole of the left kidney against its lower part). The audit found it 9 mm
+ * inside the stomach and 5 mm inside the left kidney. The tail of the pancreas, which reaches
+ * the hilum, is cut from the pancreas side instead.
+ */
+export function spleenCutters(): Sdf[] {
+  return [seenFrom('spleen', 'stomach', stomachField()), seenFrom('spleen', 'kidney_l', kidneyField(-1))];
+}
+
+/** The spleen's shell field with its two impressions, which the atlas repeats for its inner layers. */
+export function spleenPressedField(): Sdf {
+  return pressedBy(spleenField(), spleenCutters());
+}
+
+function spleen(): THREE.BufferGeometry {
+  return polygonise(spleenPressedField(), [-0.03, -0.054, -0.025], [0.03, 0.054, 0.025], { cell: 0.0028 });
 }
 
 /* --------------------------------------------------------------- adrenals */
 
-function adrenal(side: -1 | 1): THREE.BufferGeometry {
+export function adrenalField(side: -1 | 1): Sdf {
   // The left gland is a crescent draped over the kidney's upper pole; the right is a
   // pyramid tucked behind the vena cava. They really are different shapes.
-  const field =
-    side < 0
-      ? smoothSubtract(0.003, ellipsoid([0, 0, 0], [0.017, 0.011, 0.006]), sphere([0.004, -0.016, 0], 0.013))
-      : smoothUnion(
-          0.004,
-          ellipsoid([0, -0.002, 0], [0.014, 0.009, 0.006]),
-          capsule([0, 0, 0], [0.002, 0.013, 0], 0.006, 0.002),
-        );
-  return polygonise(field, [-0.02, -0.014, -0.009], [0.02, 0.018, 0.009], { cell: 0.0013 });
+  return side < 0
+    ? smoothSubtract(0.003, ellipsoid([0, 0, 0], [0.017, 0.011, 0.006]), sphere([0.004, -0.016, 0], 0.013))
+    : smoothUnion(
+        0.004,
+        ellipsoid([0, -0.002, 0], [0.014, 0.009, 0.006]),
+        capsule([0, 0, 0], [0.002, 0.013, 0], 0.006, 0.002),
+      );
+}
+
+function adrenal(side: -1 | 1): THREE.BufferGeometry {
+  return polygonise(adrenalField(side), [-0.02, -0.014, -0.009], [0.02, 0.018, 0.009], { cell: 0.0013 });
 }
 
 /* ---------------------------------------------------------------- kidneys */
 
-function kidney(side: -1 | 1): THREE.BufferGeometry {
+export function kidneyField(side: -1 | 1): Sdf {
   const med = side < 0 ? 1 : -1;
   let f: Sdf = ellipsoid([0, 0, 0], [0.0285, 0.055, 0.021]);
   // The hilum: the notch that makes it a bean, where artery, vein and ureter attach.
   f = smoothSubtract(0.01, f, ellipsoid([med * 0.036, 0, 0.004], [0.018, 0.022, 0.02]));
   // The renal pelvis emerging from it and turning down into the ureter.
   f = smoothUnion(0.004, f, capsule([med * 0.014, 0, 0.002], [med * 0.03, -0.014, 0.004], 0.0065, 0.004));
-  return polygonise(f, [-0.034, -0.058, -0.024], [0.034, 0.058, 0.024], { cell: 0.0028 });
+  return f;
+}
+
+function kidney(side: -1 | 1): THREE.BufferGeometry {
+  return polygonise(kidneyField(side), [-0.034, -0.058, -0.024], [0.034, 0.058, 0.024], { cell: 0.0028 });
 }
 
 /** The two ureters, body coordinates: renal pelvis to the trigone of the bladder. */
@@ -690,22 +1079,86 @@ function intestineLarge(): THREE.BufferGeometry {
 
 /* ---------------------------------------------------------------- bladder */
 
+/**
+ * THE BLADDER'S FLOOR RESTS ON THE PROSTATE, IT DOES NOT SINK INTO IT (round 3, agent pv).
+ *
+ * WHAT WAS WRONG. The ellipsoid's floor lay 7 mm below the top of the prostate gland and the neck capsule ran 17 mm on down
+ * through it, so the audit measured the bladder 13.0 mm inside the prostate and the prostate 10.3 mm inside the bladder.
+ * Gray's (GRAYS42, male bladder and prostate): the base of the prostate is applied to the neck of the bladder, the bladder
+ * rests on the gland, and only the urethra passes between them, entering the base of the gland. So the two shells must touch
+ * and not interpenetrate, except for a short collar at the neck.
+ *
+ * WHY THE FLOOR IS WARPED AND NOT THE PROSTATE MOVED. The prostate's gland ellipsoid is copied by hand into the male pelvic
+ * floor (shells/pelvic_floor_muscles.ts `maleOrganSd`) and the penis hangs from it, so moving or shrinking it moves other
+ * organs' clearances. The bladder's top, on which the uterus rests (BLADDER_TOP_Y in pelvicUterus.ts, asserted by
+ * tests/render/pregnancy-displacement.test.ts), is above y = 0 and is therefore untouched by a warp of the lower half.
+ *
+ * THE WARP. A monotone map of the bladder's own height, y -> `bladderFloorWarp(y)`, applied to the shell here and to every
+ * interior part in atlas/bladder.parts.ts so the wall, trigone and orifices still lie inside the shell:
+ *  - above the equator nothing changes;
+ *  - from the equator down to `FLOOR_FROM` (the old floor, 30 mm below the centre) heights are scaled by `FLOOR_SCALE`, so the
+ *    floor now lies at `FLOOR_TO` = -0.0225 m, 0.5 mm above the top of the prostate gland (-0.226 + 0.015 - -0.188 = -0.023 in
+ *    this frame, from the authored positions and the gland's 15 mm half-height). Both bodies are shortened: the bladder has no
+ *    sex parameter, and a floor 7 mm higher in the female is only more clearance for the vagina and pelvic floor;
+ *  - below the old floor, the neck and the first of the urethra are carried down at `NECK_SCALE` of their old length, so the
+ *    collar enters the base of the gland by about 4 mm: the allowed junction, the urethra passing into the prostate.
+ * Every number here is a DISPLAY choice that makes the two organs touch; none is a measured anatomical dimension. The cost, stated
+ * plainly: the model's bladder is about a fifth lower in volume than it was. (The fluid meshes and the 500 mL label are display
+ * and are unchanged.)
+ */
+export const FLOOR_FROM = -0.03;
+export const FLOOR_TO = -0.0225;
+export const FLOOR_SCALE = FLOOR_TO / FLOOR_FROM;
+export const NECK_SCALE = 0.3;
+
+/** Old bladder-frame height to the new one. Continuous and strictly increasing. */
+export function bladderFloorWarp(y: number): number {
+  if (y >= 0) return y;
+  if (y >= FLOOR_FROM) return y * FLOOR_SCALE;
+  return FLOOR_TO + (y - FLOOR_FROM) * NECK_SCALE;
+}
+
+function bladderFloorUnwarp(y: number): number {
+  if (y >= 0) return y;
+  if (y >= FLOOR_TO) return y / FLOOR_SCALE;
+  return FLOOR_FROM + (y - FLOOR_TO) / NECK_SCALE;
+}
+
 function bladder(): THREE.BufferGeometry {
-  const field = smoothUnion(
+  const original = smoothUnion(
     0.006,
     ellipsoid([0, 0, 0], [0.036, 0.03, 0.033]),
     capsule([0, 0.022, 0.02], [0, 0.036, 0.03], 0.006, 0.002), // apex, toward the umbilicus
     capsule([0, -0.026, -0.004], [0, -0.04, -0.004], 0.008, 0.005), // neck and first of the urethra
   );
+  const field: Sdf = (x, y, z) => original(x, bladderFloorUnwarp(y), z);
   return polygonise(field, [-0.04, -0.046, -0.037], [0.04, 0.04, 0.037], { cell: 0.003 });
 }
 
 /* ------------------------------------------------------- male reproductive */
 
+/**
+ * THE AMPULLAE LEAN BACK, BEHIND THE BLADDER, NOT INTO IT (round 3, agent pv). The upper ends of the two ampullae were drawn at
+ * z -0.020, which in the bladder's frame is 7 mm inside its back wall, so with the floor settled onto the gland (see
+ * `bladderFloorWarp`) the audit still read the prostate 5.4 mm inside the bladder, all of it these two tips. Gray's
+ * (GRAYS42, male pelvis): the ampullae and the seminal vesicles lie on the POSTERIOR surface of the bladder, between it and the
+ * rectum, and do not enter it. The tips are therefore carried 10.5 mm further back along the same line, leaving the base (which
+ * joins the gland) and the point where the vas deferens meets the ampulla (about z -0.011 to -0.016 in this frame) where they
+ * were. A DISPLAY choice of the lean; atlas/prostate.parts.ts `ampullaPath` carries the same tip (keep them equal by hand).
+ */
+export const AMPULLA_TIP_Z = -0.0305;
+/**
+ * The seminal vesicles lean back by the same logic: their inner ends (base, where they join the gland) and their tips are drawn
+ * 2.5 mm and 4 mm further back than before (-0.014 and -0.024), because the bladder's back wall still cut the upper rim of the
+ * base by about 1 mm after the ampullae were moved. Display choices; atlas/prostate.parts.ts uses the same two numbers.
+ */
+export const VESICLE_BASE_Z = -0.0165;
+export const VESICLE_TIP_Z = -0.028;
+
 function prostate(): THREE.BufferGeometry {
   const vesicle = (s: number): Sdf =>
     displacedNear(
-      capsule([s * 0.006, 0.014, -0.014], [s * 0.03, 0.03, -0.024], 0.0055, 0.0065),
+      capsule([s * 0.006, 0.014, VESICLE_BASE_Z], [s * 0.03, 0.03, VESICLE_TIP_Z], 0.0055, 0.0065),
       (x, y, z) => 0.0011 * fbm(x, y, z, 260, 2),
       0.006,
     );
@@ -714,8 +1167,8 @@ function prostate(): THREE.BufferGeometry {
     ellipsoid([0, 0, 0], [0.02, 0.015, 0.014]),
     vesicle(1),
     vesicle(-1),
-    capsule([0.004, 0.014, -0.012], [0.012, 0.034, -0.02], 0.003), // ampulla of the vas deferens
-    capsule([-0.004, 0.014, -0.012], [-0.012, 0.034, -0.02], 0.003),
+    capsule([0.004, 0.014, -0.012], [0.012, 0.034, AMPULLA_TIP_Z], 0.003), // ampulla of the vas deferens
+    capsule([-0.004, 0.014, -0.012], [-0.012, 0.034, AMPULLA_TIP_Z], 0.003),
   );
   return polygonise(field, [-0.04, -0.018, -0.034], [0.04, 0.04, 0.017], { cell: 0.002 });
 }
@@ -792,6 +1245,70 @@ export function uterineTubePath(s: number): [number, number, number][] {
 }
 
 /**
+ * WHERE THE UTERUS MAY BE, WEEK BY WEEK: pure geometry, no three.js.
+ *
+ * Authored in the uterus's own frame (origin at the external os, +y up, +z forward). Shared by
+ * the shell (models.ts), the atlas (atlas/uterus.parts.ts) and the displacement of the organs
+ * around it (pregnancyDisplacement.ts), so the three can never disagree about where the uterus
+ * is.
+ *
+ * WHAT WENT WRONG. The uterus was a pear (non-pregnant) or an ellipsoid whose bottom pole was
+ * fixed at 2 cm above the os (pregnant), and nothing else in the body knew about it. Measured on
+ * the model's own meshes by the 2026-11 audit: the non-pregnant uterus reached 29 mm into the
+ * bladder; the gravid one reached 36 to 40 mm into the pubic bones and 31 to 35 mm into the
+ * muscles that hang from them, 28 mm into the bladder, and (see pregnancyDisplacement.ts) tens of
+ * millimetres into every organ above it. The cause of the first two is geometric, not
+ * anatomical: the model's bladder top is 6.6 cm above the external os and its cervix capsule
+ * leans FORWARD, into the bladder's back wall, whereas Gray's puts the cervix BEHIND the bladder
+ * (directed backward into the vagina) and the body of the uterus ON the bladder's upper surface.
+ *
+ * THE BONES AND THE BLADDER CANNOT MOVE (other organs and the pelvic-floor muscles are authored
+ * against them). So the uterus is made to fit them, and the numbers below are MEASURED ON THIS
+ * MODEL'S OWN MESHES (the probe is described in the 2026-11-27 DOCS NOTE), not anatomical
+ * measurements and not invented ones:
+ *  - `BLADDER_TOP_Y` 0.066: the highest vertex of the bladder shell (its apex toward the navel),
+ *    uterus frame.
+ *  - `PUBIC_TOP_Y` 0.09: the top of the pubic bones and of the muscles hung from them, 0.085,
+ *    plus 5 mm.
+ *  - `PUBIC_REAR_Z` 0.045: the rear surface of those bones and of the levator ani at the height
+ *    of the symphysis, less 6 mm, so the pregnant uterus stays behind them while it is still
+ *    in the true pelvis.
+ *  - `CERVIX_BACK_SHIFT` 0.0065 and `NECK_RADIUS` 0.0085: the room for the cervix and the lower
+ *    segment at the bladder's height is only 15 mm deep (the bladder's back wall is at world z
+ *    -0.0187 and the coccyx's front at -0.034 at y -0.22), so the neck is a 17 mm tube centred 6.5
+ *    mm behind the model's old cervix axis; wider, it meets one or the other. The cervix is drawn
+ *    narrower than a real one (about 25 mm) for exactly that reason, and the limitation says so.
+ * `MARGIN_M` (0.002) and every smoothing radius are DISPLAY choices.
+ *
+ * ANATOMY THIS ENCODES (Gray's, GRAYS42): the uterus is anteverted and anteflexed, so that its
+ * body rests on the superior surface of the bladder; the cervix projects backward and downward
+ * into the vagina. In pregnancy the uterus rises out of the true pelvis between the 12th and the
+ * 16th week (Williams Obstetrics 25e, ch. 4 and 9: the fundus is at the pubic symphysis at about 12
+ * weeks and at the umbilicus at about 20), which is where `RISE_FROM_WEEK` and `RISE_TO_WEEK`
+ * put the lift; the lift itself is a drawing rule, not a measurement.
+ */
+/* ----------------------------------------- WHERE THE UTERUS MAY BE
+ * It lives in this file, not its own, because tsconfig.node.json lists the files the production
+ * build may reach and `placeholder.ts` reaches this one. */
+
+export const BLADDER_TOP_Y = 0.066;
+export const PUBIC_TOP_Y = 0.09;
+export const PUBIC_REAR_Z = 0.045;
+export const CERVIX_BACK_SHIFT = 0.0045;
+/** Clearance kept between the uterus and the structure it rests on or lies behind, metres. A DISPLAY choice. */
+export const MARGIN_M = 0.002;
+/** Week by which the fundus has left the true pelvis, and the week the lift starts. */
+export const RISE_FROM_WEEK = 12;
+export const RISE_TO_WEEK = 16;
+/** The most the body may be moved back to stay behind the pubis while still in the pelvis, metres. A DISPLAY choice: beyond it the uterus would meet the sacrum. */
+export const MAX_BACK_SLIDE_M = 0.02;
+
+function pelvicSmooth(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+/**
  * Height of the uterine fundus above the external os, metres, by gestational week.
  *
  * Landmarks from standard obstetric teaching (Cunningham et al., Williams Obstetrics
@@ -799,7 +1316,7 @@ export function uterineTubePath(s: number): [number, number, number][] {
  * umbilicus at about 20; between 20 and 34 weeks the symphysis-fundal height in
  * centimetres tracks the gestational age in weeks; near term the presenting part
  * engages and the fundus drops a little. This is a drawing rule for the size of the
- * shape, not a quantity the simulation reads.
+ * shape, not a quantity the simulation reads. 
  */
 export function fundalHeight(weeks: number): number {
   const w = Math.max(0, Math.min(42, weeks));
@@ -822,22 +1339,121 @@ export function fundalHeight(weeks: number): number {
   return stops[stops.length - 1][1];
 }
 
-/** Centre and semi-axes of the gravid uterine body for a gestational age. Shared with the fetus. */
-export function gravidBody(weeks: number): { centre: V3; radii: V3 } {
+/**
+ * The non-pregnant body: an ellipsoid resting ON the bladder's upper surface. It was centred at
+ * y 0.052 with a 30 mm vertical semi-axis (bottom at 0.022, 4 cm inside the bladder); it is now
+ * a squatter ellipsoid whose bottom is `MARGIN_M` above the bladder's top. Its width and its
+ * depth are unchanged, its height is not: the model's bladder is high, and keeping the old
+ * 30 mm height would have put the fundus at 0.118. The semi-axes are a drawing choice.
+ */
+export const NONPREG_RADII: V3 = [0.0235, 0.022, 0.0165];
+export const NONPREG_CENTRE: V3 = [0, BLADDER_TOP_Y + MARGIN_M + NONPREG_RADII[1], 0.022];
+
+export interface GravidBody {
+  centre: V3;
+  radii: V3;
+  /** Height of the lowest point of the body ellipsoid above the os. */
+  bottom: number;
+}
+
+/**
+ * Centre and semi-axes of the gravid uterine body for a gestational age. Shared with the fetus
+ * and with the glass outline (which draws the belly round exactly this ellipsoid).
+ *
+ * The top (fundus) is the cited height, as before. What changed is the bottom: the old
+ * ellipsoid ran down to 2 cm above the os at every week, through the pubic bones and the
+ * bladder. Now the bottom rises from 2 cm (weeks 12 and under: the uterus is a pelvic organ)
+ * to `PUBIC_TOP_Y` (16 weeks and over: it has left the pelvis), the centre and height follow,
+ * and the width is unchanged. While it is still low it is slid back until its front is behind
+ * the pubis (`PUBIC_REAR_Z`), by no more than `MAX_BACK_SLIDE_M`. Between the two the lower
+ * segment is the funnel returned by `lowerSegment`.
+ */
+export function gravidShape(weeks: number): GravidBody {
   const h = fundalHeight(weeks);
-  const ry = (h - 0.02) / 2;
-  // It rises out of the pelvis and comes forward against the abdominal wall as it grows.
-  return { centre: [0, 0.02 + ry, 0.02 + 0.2 * h], radii: [0.31 * h, ry, 0.23 * h] };
+  const rx = 0.31 * h;
+  const rz = 0.23 * h;
+  const cz0 = 0.02 + 0.2 * h;
+  const bottom = 0.02 + (PUBIC_TOP_Y - 0.02) * pelvicSmooth((weeks - RISE_FROM_WEEK) / (RISE_TO_WEEK - RISE_FROM_WEEK));
+  const ry = (h - bottom) / 2;
+  const cy = (h + bottom) / 2;
+  // Smallest slide back that puts the front of every slice that is still below the pubic top
+  // behind the pubis. The scan is 2 mm steps over the low part of the ellipsoid only.
+  let slide = 0;
+  if (bottom < PUBIC_TOP_Y - MARGIN_M) {
+    for (; slide < MAX_BACK_SLIDE_M; slide += 0.001) {
+      let front = -Infinity;
+      for (let y = bottom; y <= PUBIC_TOP_Y; y += 0.002) {
+        const q = 1 - ((y - cy) / ry) ** 2;
+        if (q > 0) front = Math.max(front, cz0 - slide + rz * Math.sqrt(q));
+      }
+      if (front <= PUBIC_REAR_Z) break;
+    }
+  }
+  return { centre: [0, cy, cz0 - slide], radii: [rx, ry, rz], bottom };
+}
+
+/** Centre and semi-axes of the gravid uterine body for a week: the ellipsoid of `gravidShape`. Shared with the fetus fit, the atlas and the glass outline. */
+export function gravidBody(weeks: number): { centre: V3; radii: V3 } {
+  const { centre, radii } = gravidShape(weeks);
+  return { centre, radii };
+}
+
+/** The tilted cervix: external os to internal os, a capsule leaning BACK as it rises. */
+export const CERVIX_A: V3 = [0, 0, -0.008];
+export const CERVIX_B: V3 = [0, 0.024, -0.008 - CERVIX_BACK_SHIFT];
+export const CERVIX_RA = 0.0095;
+export const CERVIX_RB = 0.0075;
+/** Radius of the lower segment while it passes behind the bladder, metres. See above. */
+export const NECK_RADIUS = 0.0075;
+
+export interface Funnel {
+  a: V3;
+  b: V3;
+  ra: number;
+  rb: number;
+}
+
+/**
+ * The lower uterine segment joining the cervix to the body, as capsules: a straight tube that
+ * stays behind the bladder's back wall up to the bladder's top, then a cone that opens into the
+ * body ellipsoid. Empty where the body itself reaches the cervix (a pelvic uterus, bottom still
+ * at 2 cm).
+ */
+export function lowerSegment(body: { centre: V3; radii: V3; bottom: number }): Funnel[] {
+  if (body.bottom < 0.04) return [];
+  const z = CERVIX_B[2];
+  const top = Math.min(body.bottom + 0.014, body.centre[1]);
+  return [
+    { a: [0, CERVIX_B[1] - 0.004, z], b: [0, BLADDER_TOP_Y, z], ra: NECK_RADIUS, rb: NECK_RADIUS },
+    { a: [0, BLADDER_TOP_Y, z], b: [0, top, Math.min(body.centre[2], z + 0.5 * (body.centre[2] - z))], ra: NECK_RADIUS, rb: Math.min(0.5 * body.radii[0], 0.03) },
+  ];
+}
+
+/**
+ * The non-pregnant isthmus: the same tube behind the bladder, then a cone into the underside of
+ * the body that rests on it. Longer than it was: the body moved up 4 cm to clear the bladder.
+ */
+export function nonpregIsthmus(): Funnel[] {
+  const z = CERVIX_B[2];
+  return [
+    { a: [0, CERVIX_B[1] - 0.004, z], b: [0, BLADDER_TOP_Y, z], ra: NECK_RADIUS, rb: NECK_RADIUS },
+    { a: [0, BLADDER_TOP_Y, z], b: [0, NONPREG_CENTRE[1] - 0.006, NONPREG_CENTRE[2] - 0.012], ra: NECK_RADIUS, rb: 0.0155 },
+  ];
 }
 
 function uterus(params: ModelParams): THREE.BufferGeometry {
   const weeks = params.gestationWeeks ?? 0;
-  const cervix = capsule([0, 0, 0], [0, 0.024, 0.006], 0.0115, 0.0125);
+  // The cervix leans BACK as it rises (Gray's: it projects backward into the vagina), which is
+  // what takes its front edge out of the bladder's back wall; see pelvicUterus.ts.
+  const cervix = capsule(CERVIX_A, CERVIX_B, CERVIX_RA, CERVIX_RB);
 
   if (weeks < 6) {
-    // The non-pregnant uterus: a pear tipped forward over the bladder (anteverted).
-    const field = smoothUnion(0.012, cervix, ellipsoid([0, 0.052, 0.02], [0.0235, 0.03, 0.0165]));
-    const body = polygonise(field, [-0.028, -0.014, -0.014], [0.028, 0.086, 0.04], { cell: 0.0022 });
+    // The non-pregnant uterus: a body resting on the bladder's upper surface, on a cervix that
+    // runs up behind the bladder, joined by the isthmus.
+    const bodyCentre = NONPREG_CENTRE;
+    const isthmus = nonpregIsthmus().map((f) => capsule(f.a, f.b, f.ra, f.rb));
+    const field = smoothUnion(0.012, cervix, ...isthmus, ellipsoid(bodyCentre, NONPREG_RADII));
+    const body = polygonise(field, [-0.028, -0.014, -0.03], [0.028, bodyCentre[1] + NONPREG_RADII[1] + 0.004, 0.04], { cell: 0.0022 });
     const tubes = [1, -1].map((s) =>
       // The tube widens from the isthmus at the uterus to the ampulla, where
       // fertilisation happens, and ends in the fimbriae that sweep the ovary.
@@ -846,16 +1462,22 @@ function uterus(params: ModelParams): THREE.BufferGeometry {
     return merge([body, ...tubes]);
   }
 
-  const { centre, radii } = gravidBody(weeks);
-  const wall = smoothUnion(0.014, cervix, ellipsoid(centre, radii));
+  const shape = gravidShape(weeks);
+  const { centre, radii } = shape;
+  const funnel = lowerSegment(shape);
+  const wall = smoothUnion(
+    0.014,
+    cervix,
+    ...funnel.map((f) => capsule(f.a, f.b, f.ra, f.rb)),
+    ellipsoid(centre, radii),
+  );
   const cell = Math.max(0.0024, radii[1] / 26);
   // The lower z bound was `centre[2] - radii[2] - 0.004`, which for a body that has come
-  // forward (centre z = 0.02 + 0.2h) is above the cervix's back wall (z = -0.0125 at the
-  // external os) and sliced the cervix off flat. The atlas builder's `boxOf` already
-  // takes the lower of -0.014 and that bound; this box now does the same.
+  // forward (centre z = 0.02 + 0.2h) is above the cervix's back wall and sliced the cervix
+  // off flat. The box now also reaches the tilted cervix, which lies further back.
   const body = polygonise(
     wall,
-    [-radii[0] - 0.004, -0.014, Math.min(-0.014, centre[2] - radii[2] - 0.004)],
+    [-radii[0] - 0.004, -0.014, Math.min(CERVIX_B[2] - CERVIX_RB - 0.004, centre[2] - radii[2] - 0.004)],
     [radii[0] + 0.004, centre[1] + radii[1] + 0.004, centre[2] + radii[2] + 0.004],
     { cell },
   );
@@ -886,6 +1508,13 @@ function ovaries(): THREE.BufferGeometry {
   return merge(parts);
 }
 
+/*
+ * THE CERVIX IN THE VAULT IS ANATOMY, NOT AN OVERLAP (round 3, agent pv). The audit reads the uterus 5.5 mm inside this shell; Gray's
+ * (GRAYS42, female genital organs) has the lower part of the cervix, the portio vaginalis, project into the top of the vagina and the
+ * vault (fornices) wrap it on every side, so the two closed surfaces must interpenetrate there. 5.5 mm is a lower bound on the depth
+ * of the cervical tip below the vault's own surface and is far less than the vaginal lumen's 19 mm width, so the cervix is not
+ * deeper than the vault and nothing here was changed. The uterus belongs to another agent in this round.
+ */
 function vagina(): THREE.BufferGeometry {
   // The canal is a collapsed tube, wider from side to side than front to back; the
   // field is evaluated in a frame squeezed along z to flatten it.
@@ -927,7 +1556,16 @@ function breasts(): THREE.BufferGeometry {
     f = smoothUnion(0.003, f, sphere([s * 0.074, -0.012, 0.024], 0.005));
     parts.push(polygonise(f, [s * 0.072 - 0.054, -0.06, -0.034], [s * 0.072 + 0.054, 0.052, 0.032], { cell: 0.0045 }));
   }
-  return merge(parts);
+  // DRAPED ON THE CHEST WALL (paths.ts `breastDrape`): the flat back plane was 25 mm inside the rib
+  // cage and the chest-wall muscles (and the breast 14 mm inside each lung). Gray's: the breast rests on
+  // the pectoral fascia over pectoralis major, in front of the muscle and the ribs.
+  const g = merge(parts);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + breastDrape(pos.getX(i), pos.getY(i)));
+  pos.needsUpdate = true;
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
 
 /* ------------------------------------------------------------------ fetus */

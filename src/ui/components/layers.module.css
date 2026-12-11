@@ -23,6 +23,16 @@
   pointer-events: auto;
 }
 
+/*
+ * While the popover is open the whole control stands above the brain-scan card (z-index 20) and the
+ * sheet it may lie beside: the popover is a modal-style menu (an outside press closes it), so over
+ * a card it is stacking, not a collision. Without this the scan card was painted over the popover's
+ * rows at 844 x 390 ("Glass body" and its blurb printed through the scan's caption).
+ */
+.layersOpen {
+  z-index: 30;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -224,6 +234,25 @@
  * at every height. --corpus-dock-bottom is measured in App.tsx. A layout choice, not a measured value.
  */
 @media (max-height: 560px) and (min-width: 721px) {
+  .popover {
+    /* Seven rows in a column are 360 px, taller than the 390 px screen leaves between the speed
+       pill (its bottom is at about 74 px) and the dock row, and in one column the popover was
+       painted over the pill's 1x button (the checker's COVERED). Two columns make it four rows,
+       about 200 px, which opens upward from the chip and stops just below the pill. The one-line
+       blurbs are left out here (each row still has its title and accessible name) so a row is
+       about 200 px wide and the pair stays left of the 320 px sheet's edge. The max-height is the
+       measured room, as a guard: past it the popover scrolls. All display choices. */
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 4px;
+    width: 416px;
+    max-height: calc(100dvh - var(--corpus-dock-bottom, 8px) - 44px - 8px - 76px);
+  }
+
+  .blurb {
+    display: none;
+  }
+
   .layers {
     left: calc(var(--inset-hud) + 46px + 10px);
     bottom: var(--corpus-dock-bottom, 8px);

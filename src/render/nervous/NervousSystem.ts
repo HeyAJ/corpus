@@ -5,6 +5,7 @@ import { buildCentrelines, type Centreline } from '../vascular/centrelines';
 import { organDef, warpPoint } from '../anatomy/layout';
 import { SPINAL_CORD_PATH, spinalCordRadius } from '../anatomy/models';
 import { bodyFrontAt } from '../anatomy/shells/vertebral_column';
+import { PREGNANCY_FIELD_GLSL, PREGNANCY_UNIFORMS_GLSL, fieldUniforms, prepareField, uterusFieldBody } from '../anatomy/pregnancyDisplacement';
 
 /**
  * THE NERVOUS-SYSTEM OVERLAY.
@@ -185,6 +186,23 @@ export class NervousSystem {
     uAct: { value: new Float32Array(N_CHANNELS) },
   };
   private readonly target = new Float32Array(N_CHANNELS);
+  /**
+   * THE PREGNANCY FIELD, on the GPU: the same map that moves the organs (pregnancyDisplacement.ts),
+   * applied to every nerve vertex in the vertex shader, so the nerves keep going to the organs
+   * they serve as the uterus pushes the abdomen aside, and a week of a time-lapse rebuilds no
+   * geometry. With `uPregFraction` at 0 the shader returns the position unchanged. The nerves
+   * behind the uterus (the spinal roots, the sympathetic trunk) are left where they are by the
+   * field's own shape.
+   */
+  private readonly pregUniforms = {
+    uPregSource: { value: new THREE.Vector3() },
+    uPregRadii: { value: new THREE.Vector3(1, 1, 1) },
+    uPregQs: { value: new THREE.Vector3() },
+    uPregFraction: { value: 0 },
+    uPregMaxReach: { value: 0 },
+    uPregNeck: { value: new THREE.Vector4() },
+  };
+  private pregWeek = 0;
   private time = 0;
   private triangles = 0;
   private haveSnapshot = false;
@@ -675,8 +693,11 @@ export class NervousSystem {
           uSlot: { value: SLOT_M },
           uSpeed: { value: DASH_SPEED },
           uFloor: { value: FLOOR_LIT },
+          ...this.pregUniforms,
         },
         vertexShader: /* glsl */ `
+          ${PREGNANCY_UNIFORMS_GLSL}
+          ${PREGNANCY_FIELD_GLSL}
           uniform float uAct[${N_CHANNELS}];
           attribute float aArc;
           attribute float aSeed;
@@ -687,7 +708,7 @@ export class NervousSystem {
           varying float vSeed;
           varying float vAct;
           void main() {
-            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vec4 wp = modelMatrix * vec4(pregnancyShift(position), 1.0);
             vNormalW = normalize(mat3(modelMatrix) * normal);
             vViewDirW = cameraPosition - wp.xyz;
             vArc = aArc;
@@ -760,8 +781,27 @@ export class NervousSystem {
     this.root.visible = on;
   }
 
+  /**
+   * The gestational week the overlay is drawn at (0 when the body is not pregnant, which draws it
+   * exactly as before). Only a change of week writes anything: six uniforms.
+   */
+  setPregnancy(weeks: number): void {
+    if (weeks === this.pregWeek) return;
+    this.pregWeek = weeks;
+    const body = weeks >= 6 ? uterusFieldBody(weeks) : null;
+    const u = fieldUniforms(body ? prepareField(weeks, body) : null);
+    this.pregUniforms.uPregSource.value.set(...u.source);
+    this.pregUniforms.uPregRadii.value.set(...u.radii);
+    this.pregUniforms.uPregQs.value.set(...u.qs);
+    this.pregUniforms.uPregFraction.value = u.fraction;
+    this.pregUniforms.uPregMaxReach.value = u.maxReach;
+    this.pregUniforms.uPregNeck.value.set(...u.neck);
+  }
+
   /** Called at snapshot rate, not per frame. */
   pushSnapshot(s: SimSnapshot): void {
+    const gravid = s.reproductive.sex === 'female' && s.reproductive.pregnancy.pregnant;
+    this.setPregnancy(gravid ? Math.max(0, Math.round(s.reproductive.pregnancy.gestationWeeks)) : 0);
     const n = s.anatomy?.nerves;
     if (!n) return;
     const t = this.target;

@@ -110,6 +110,21 @@
 }
 
 /*
+ * SHORT LANDSCAPE (844 x 390): THE MENU FOLDS THE READOUT ROWS TOO. The launcher is a tall sheet at
+ * the left edge and covers the HUD column there. I LOOKED at the capture: the sheet is opaque
+ * enough that nothing of the readouts shows through, so the checker's 14 text hits in the menu state
+ * ("What is happening" x "CO", "SV", "CVP"...) were stacking, not a legibility fault. The rows are
+ * folded anyway, exactly as on a phone, so the hits are not left to be explained and a screen
+ * reader's reading order does not run through readouts the visitor cannot see. They return when
+ * the menu closes.
+ */
+@media (max-height: 560px) and (min-width: 721px) {
+  :global([data-menu='open']) .hud > :not(:first-child) {
+    display: none;
+  }
+}
+
+/*
  * THE HUD IS A READOUT, NOT A CONTROL. On a touch screen it overlays the body - on a
  * phone its detail lines reach past the middle of the stage - and it used to take pointer
  * events on every child, so a finger landing on it never reached the canvas: one-finger

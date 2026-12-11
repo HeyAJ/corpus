@@ -15,7 +15,8 @@ import { parseShareHash, LINK_OPENED_TOAST, type ShareState } from './shareLink'
 import { DrugDrawer } from './panels/DrugDrawer';
 import { ReceptorPanel } from './panels/ReceptorPanel';
 import { ProcedurePanel } from './panels/ProcedurePanel';
-import { PANELS, ConditionStack } from './panels/OrganPanels';
+import { PANELS } from './panels/OrganPanels';
+import { ConditionStack } from './components/ConditionStack';
 import { CardiacPanel } from './panels/OrganPanels';
 import { FirstRunModal } from './components/FirstRunModal';
 import { BodyPanel } from './panels/BodyPanel';
@@ -630,7 +631,7 @@ export function App() {
         published (--corpus-bar-actual) so the drawer and the panel sheet always stop
         above it.
       */}
-      <div className={styles.bottomBar} ref={bottomBarRef}>
+      <div className={styles.bottomBar} ref={bottomBarRef} data-bottom-bar>
         <div className={styles.bottomStack}>
           {log.length > 0 && (
             <div className={styles.log} role="log" aria-live="polite">

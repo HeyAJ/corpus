@@ -210,8 +210,26 @@ export function LayersControl() {
     if (useStore.getState().layersOpen) setOpen(false);
   }, [key, setOpen]);
 
+  // The chip comes FIRST in the document because .layers is a column-reverse flexbox (layers.module.css):
+  // the first child sits at the bottom, so the chip stays where it was and the popover opens UPWARD
+  // from it, as that stylesheet always said. With the popover first, opening it put the popover at
+  // the bottom and pushed the chip up above it, onto the brain scan card's caption at 844 x 390.
   return (
-    <div className={styles.layers} data-layers-root>
+    <div className={`${styles.layers} ${open ? styles.layersOpen : ''}`} data-layers-root>
+      <button
+        ref={chipRef}
+        type="button"
+        className={`${styles.chip} ${open ? styles.chipOpen : ''}`}
+        onClick={() => (open ? close() : setOpen(true))}
+        aria-expanded={open}
+        aria-controls={open ? popId : undefined}
+        aria-label={count > 0 ? `Layers, ${count} on` : 'Layers'}
+        title="Layers"
+      >
+        <LayersGlyph />
+        <span>Layers</span>
+        <span className={`${styles.count} ${count > 0 ? styles.countOn : ''}`}>{count}</span>
+      </button>
       {open && (
         <div ref={popRef} id={popId} className={styles.popover} role="group" aria-label="Layers">
           {rows.map((r) => (
@@ -236,20 +254,6 @@ export function LayersControl() {
           ))}
         </div>
       )}
-      <button
-        ref={chipRef}
-        type="button"
-        className={`${styles.chip} ${open ? styles.chipOpen : ''}`}
-        onClick={() => (open ? close() : setOpen(true))}
-        aria-expanded={open}
-        aria-controls={open ? popId : undefined}
-        aria-label={count > 0 ? `Layers, ${count} on` : 'Layers'}
-        title="Layers"
-      >
-        <LayersGlyph />
-        <span>Layers</span>
-        <span className={`${styles.count} ${count > 0 ? styles.countOn : ''}`}>{count}</span>
-      </button>
     </div>
   );
 }

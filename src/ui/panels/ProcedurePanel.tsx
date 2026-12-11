@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import styles from './procedure.module.css';
 import { PanelHeader } from '../components/PanelHeader';
@@ -35,12 +35,36 @@ export function ProcedurePanel() {
   const pushEvent = useStore((s) => s.pushEvent);
 
   const holdRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // Where the card's top edge is inside the stage, so the pad zones can stay above it on a phone
+  // (procedure.module.css, --pad-limit). Measured because the card's height depends on its content
+  // (the shock explanation grows it) and CSS cannot place a sibling relative to it.
+  const [padLimit, setPadLimit] = useState<number | null>(null);
+  const showing = tool === 'procedure' && snapshot !== null;
 
   useEffect(() => {
     return () => {
       if (holdRef.current) clearInterval(holdRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!showing || !panel) return;
+    const measure = () => {
+      const stage = panel.offsetParent as HTMLElement | null;
+      const stageTop = stage ? stage.getBoundingClientRect().top : 0;
+      setPadLimit(Math.round(panel.getBoundingClientRect().top - stageTop));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(panel);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [showing]);
 
   if (tool !== 'procedure' || !snapshot) return null;
 
@@ -73,7 +97,7 @@ export function ProcedurePanel() {
     <>
       {/* Pad placement zones, positioned over the thorax in screen space. */}
       {(padStep === 'placeRight' || padStep === 'placeLeft' || padStep === 'ready' || padStep === 'charged') && (
-        <div className={styles.padLayer} aria-hidden={false}>
+        <div className={styles.padLayer} aria-hidden={false} style={padLimit !== null ? ({ '--pad-limit': `${padLimit}px` } as React.CSSProperties) : undefined}>
           <button
             className={`${styles.pad} ${styles.padRight} ${padStep === 'placeRight' ? styles.padPrompt : styles.padPlaced}`}
             onClick={() => padStep === 'placeRight' && setPadStep('placeLeft')}
@@ -97,7 +121,7 @@ export function ProcedurePanel() {
         </div>
       )}
 
-      <div className={styles.panel} role="region" aria-label="Resuscitation"
+      <div ref={panelRef} className={styles.panel} role="region" aria-label="Resuscitation"
       data-panel="procedure" data-stage-cover>
         <PanelHeader
           title="Resuscitation"

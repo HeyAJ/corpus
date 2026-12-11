@@ -2,7 +2,7 @@
 
 Browser-based real-time human physiology simulator. Vite + TypeScript strict + three.js r170 + React 18 + Zustand + Comlink/SharedArrayBuffer + Vitest. Now tracked in git, but generated data and long probes are easy to clobber — read before you overwrite.
 
-**Read this file instead of exploring the repo.** It exists so you do not have to re-derive the architecture from 56 ADRs and 40 source files. If something here is wrong, fix it here as well as in the code.
+**Read this file instead of exploring the repo.** It exists so you do not have to re-derive the architecture from 65 ADRs and 40 source files. If something here is wrong, fix it here as well as in the code.
 
 ---
 
@@ -311,6 +311,78 @@ The findings are fixed in rounds by agents that each own a disjoint set of files
 - The dead-target guard reads source text, so a target read through a computed name is invisible to it. Read targets by their literal name.
 - An online ingest is not reproducible (see the generated-data trap at the top).
 
+## State as of 2026-12-10 (whole-project audit, rounds 2 and 3)
+
+Decisions are ADR-062 to ADR-065; stated limits are section 23 of `docs/MODEL_LIMITATIONS.md`. Round 2 moved organs out of one another in the thorax, the head and the upper abdomen. Round 3 re-measured everything with a rebuilt toolkit and fixed what remained: the pregnancy displacement, the head, neck and thorax contacts, the pelvic contacts and the phone layout. After it, every organ's pairs in the four bodies are anatomical junctions or contacts under about 4 mm, the reveal sweep has no failure in three bodies, and the phone sizes are clean.
+
+**The measurement toolkit lives in the repository** (`tests/qa/`, read `tests/qa/README.md`; ADR-062).
+- `shot.cjs`: named interface states, "covered" controls and overlapping text, console errors.
+- `metrics.cjs`: rendered text size, WCAG contrast against the painted background, effective touch areas.
+- `reveal.cjs`: no finer structure shows on open; all of the busiest parent's children show on focus.
+- `geometry.ts`: non-finite vertices, each organ's glass margin and pairwise penetration depth, about 8 s per body.
+- `common.cjs`: a two-browser lock, the stubbed HMR socket, boot and the state tokens.
+
+The scratch tools of the earlier rounds were lost with a replaced container, which is why these are committed. None of them runs in CI or under vitest. "X in skull" rows of `geometry.ts` are the skull's SOLID envelope holding the brain, eyes, ears and nose: anatomy, not a defect. **Two known faults are being fixed:** `geometry.ts` holds a stale copy of the pregnancy field, and `shot.cjs` resets a layer that a `PRE` hook switched on.
+
+**Organs press on one another instead of passing through** (ADR-063).
+
+*Thorax.*
+- The lungs are cut by the heart's own shape grown 8 mm (`heartMassLocal`, `heartCavity` in `src/render/anatomy/paths.ts`), which gives the left lung its cardiac notch. The heart had sat 33 mm inside it.
+- The trachea follows `TRACHEA_CENTRELINE` to `CARINA` (0, 0.254, -0.0185). Nothing above y 0.30 moved.
+- The thoracic oesophagus follows `OESOPHAGUS_PATH` behind the left atrium. It is flattened front to back there by `OESOPHAGUS_FLATTEN` (0.55–0.6, a display choice sized to the room). The bolus, `AirwayCue.ts` and the breast hormone anchors follow these paths.
+- The female breasts are draped onto the chest wall from the hand-held table `CHEST_WALL_FRONT_MM` (`breastDrape`).
+- A shoulder landmark row `[0.176, 0.269, -0.015, 'x']` in `organSamples.ts` holds the glass out after the heart cut.
+
+*Head and neck.*
+- The skull's solid shell had a blind foramen-magnum pit inside the medulla; its roof is now at scene y 0.3856. Its orbit cones end at skull-local z 0.0255, and `ORAL_CAVITY_PROXY` is carved from it.
+- The pharynx's top is at scene y 0.4195 (`BODY_Y1` 0.394, `PROFILE_TOP` 0.4). The auditory tube opens 0.61 mm from its lateral wall.
+- The submandibular and sublingual glands lie lateral to the larynx. The sternothyroid passes in front of the thyroid lobe.
+- The thyroid's isthmus is 4 mm forward and its lobes 2 mm out. The thymus is 3 mm forward. The nasal cavity's frontal sinus (`FRONTAL_SINUS_Y`) and olfactory roof are lower.
+- The diaphragm's dome is lifted by a GENERATED table, `LIFT_MM10` (11 × 19), fitted to the liver and stomach the way `FLOOR_MM` is fitted to the brain. Its crura follow `crusPath` to `SPINE_FACE_Z` (hand-held, measured); the old crura ran through the vertebral canal.
+
+*Upper abdomen.*
+- The stomach is 12–18 mm further forward and its lower body 10–16 mm higher; the cardia and the pylorus did not move.
+- The pancreas has `layoutOffset` z +0.012. The transverse colon hangs lower; the splenic flexure (-0.088, -0.013, -0.016) stays higher and more posterior than the hepatic one. The adrenals moved up 4–5 mm onto the kidneys.
+- Contacts are pressed in by `seenFrom` / `pressedBy` in `models.ts`, with a 0.8 mm display gap:
+  - the liver by the stomach, the right kidney, the right adrenal and the gallbladder;
+  - the spleen by the stomach and the left kidney;
+  - the pancreas by the stomach, the left kidney, the spleen and the duodenum.
+
+*Pelvis.*
+- The bladder's lower half is compressed (`bladderFloorWarp`), so its floor rests on the prostate and its neck enters the gland about 3 mm. The bladder is about a fifth smaller.
+- The ampullae and the seminal vesicles lie behind the bladder, and the sigmoid's end and the lower rectum moved back.
+- The male external urethral sphincter is pushed out of the penis and the prostate.
+- Gluteus maximus arches over the sacrum (`GMAX_ARCH_M` 0.028, a display choice).
+
+**Pregnancy moves every soft structure through ONE fold-free field** (ADR-064; `src/render/anatomy/pregnancyDisplacement.ts`, `tests/render/pregnancy-displacement.test.ts`, 12 tests).
+- It is one radial map from a source low and back inside the uterus. Its reach is shortened for rays pointing backward, down, sideways and a little up (`REACH_UP` 2.1, `REACH_LOWEST_Y` 0.07), and a neck sphere clears the lower segment.
+- `OrganSet` applies it to every organ except the bones, the uterus and the fetus: the muscles, kidneys and spleen included, within a 2.5 ms-per-frame budget. The vessel and nerve overlays apply the same field in their vertex shaders (`displaceArray`, the GLSL chunk), and the hormone overlay displaces its anchors.
+- **Why one field:** a continuous injective map applied to everything cannot make two shapes overlap that did not overlap before. The earlier version moved a LIST of organs into the ones it did not move: at 40 weeks the diaphragm sat 34 mm inside the right lung and the stomach 17 mm inside the heart.
+- At 28 and 40 weeks the pairs more than 0.5 mm deeper than in the non-pregnant body went from 46 and 49 to 0 and 0. What remains at 40 weeks is junctions (the ureters in the bladder wall 9.0 mm, the oesophagus at the cardia 6.9, the cervix in the vault 5.6) and contacts of 3.8 mm or less.
+- The tests check the Jacobian on a 3D grid, order along 288 rays, no backward push and no push down. They also check the cited fundal heights, the uterus out of the bony pelvis, and the non-pregnant uterus resting on the bladder.
+- Every magnitude comes from the model's own uterus. The diaphragm rises 28 mm at term, against 1.5–4 cm (LoMauro et al. 2019) and about 5 cm (LoMauro and Aliverti 2015), which serve as cross-checks only.
+- A week change costs a median 16 ms (25 ms at worst) on the main thread, with the muscles on. The vessels and nerves cost nothing there.
+
+**Phone layout** (ADR-065).
+- `ConditionStack.tsx` measures the free room for the alarm tags (below the HUD, beside any open sheet or card, above the bottom bar, clear of the brain scan). It shows the most severe first, then a "+N more" chip in the colour of the worst hidden alarm, which opens a scrollable "All conditions" list. No alarm is hidden by CSS any more. The tags used to run over the disclaimer footer on a landscape phone and over a sheet's Close button on a small one.
+- On short landscape screens:
+  - the Layers chip comes first in the DOM, so its popover opens upward and the chip stays put;
+  - the popover has two columns;
+  - the legends sit in the dock row;
+  - the menu folds the HUD's rows;
+  - the brain scan is 84 px.
+- `--pad-limit` keeps the defibrillator pads above their card. `--ink-on-accent` is the text colour on accent tiles (the drug-group letters were 4.34:1).
+- Measured after (18 states each): 844×390, 360×740 and 390×844 are clean (covered 0, textHit 0, no console errors), and the metrics at 360×740 and 844×390 read 0 / 0 / 0. On a 1440×900 drug page, the quick-dose row's lower edge sits under the pinned Give bar at the first scroll position; it scrolls and is accepted.
+
+**Traps from these rounds.**
+- More hand-held or generated tables must follow what they were fitted to:
+  - `LIFT_MM10` follows the liver and stomach;
+  - `CHEST_WALL_FRONT_MM` follows the chest-wall muscles and the ribs;
+  - `heartMassLocal` follows `heart()`;
+  - the penis and prostate fields are copied by hand into `shells/pelvic_floor_muscles.ts`, because an import would make a cycle.
+- Never move a LIST of organs out of a growing one: apply one field to everything soft, and measure against the bones, which do not move.
+- The diaphragm's breathing display offset moves only the diaphragm, so over a breath it dips up to 16 mm into the still liver and stomach. A fix is in progress (round 4).
+
 ## Docs worth reading, when relevant
 
-`docs/DECISIONS.md` (56 ADRs — the reasoning behind every non-obvious choice) · `docs/MODEL_LIMITATIONS.md` (what the model does *not* do; §15 is the tone for any new limitation) · `docs/MISSING_CONSTANTS.md` (generated; every unsourced field and every adjudicated data disagreement) · `docs/VISUAL_AUDIT.md` (the reference frames the renderer is calibrated against).
+`docs/DECISIONS.md` (65 ADRs — the reasoning behind every non-obvious choice) · `docs/MODEL_LIMITATIONS.md` (what the model does *not* do; §15 is the tone for any new limitation) · `docs/MISSING_CONSTANTS.md` (generated; every unsourced field and every adjudicated data disagreement) · `docs/VISUAL_AUDIT.md` (the reference frames the renderer is calibrated against).

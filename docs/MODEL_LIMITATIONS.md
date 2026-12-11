@@ -1094,9 +1094,9 @@ clearance is simulated.
   construction, because the ileum opens into it.
 - Two colon vertices lie 1.0 mm inside the duodenum at the start of the transverse colon.
 
-**Found by the geometry audit and not yet fixed (a second round of fixes is under way).**
-Depths are how far one shape's vertices lie inside another, measured in the male, female,
-28-week and 40-week bodies.
+**Found by the geometry audit; fixed in rounds 2 and 3 (section 23).** These were the depths
+before those fixes: how far one shape's vertices lay inside another, measured in the male,
+female, 28-week and 40-week bodies.
 - **Pregnancy.** The pregnant uterus pushes nothing aside. At 40 weeks it lies up to 49 mm
   inside the diaphragm and 43 mm inside the small intestine, and the hip bones and the
   abdominal-wall muscles lie up to 36 and 87 mm inside it.
@@ -1110,10 +1110,65 @@ Depths are how far one shape's vertices lie inside another, measured in the male
   the brain.
 - **Male pelvis.** The male pelvic floor reaches 8.7 mm into the penis.
 
-**Interface.**
-- On a 844 × 390 landscape phone, the Layers popover can open over the readouts and under the
+**Interface (fixed in round 3, section 23).**
+- On a 844 × 390 landscape phone, the Layers popover could open over the readouts and under the
   disclaimer footer.
-- In an alarm state there, the column of condition tags can run behind the footer and off the
-  screen. On a 360 × 740 phone a tag can lie on the open sheet's title chip.
-- The infection panel's Inoculate button is 32 px tall.
-- One note renders at 10.9 px on the landscape phone.
+- In an alarm state there, the column of condition tags could run behind the footer and off the
+  screen. On a 360 × 740 phone a tag could lie on the open sheet's title chip.
+- The infection panel's Inoculate button measured 32 px tall, and one note rendered at 10.9 px
+  on the landscape phone. The rebuilt metrics tool, which counts a control's invisible hit area,
+  finds neither.
+
+## 23. Whole-project audit, rounds 2 and 3 (2026-12-10)
+
+These are the limits of the second and third rounds of fixes (ADR-062 to ADR-065), measured with
+the toolkit in `tests/qa/`.
+
+**Contacts are drawn, not measured.** Organs now meet at impressions cut from each other's shapes,
+with a 0.8 mm display gap. The gap and the shapes of the impressions are drawing choices. What
+remains, in the male, female, 28-week and 40-week bodies, falls into two groups.
+
+*Junctions, kept as anatomy:*
+- the ureters entering the bladder wall, up to 9 mm;
+- the oesophagus at the cardia, 6.9 mm;
+- the cervix in the vaginal vault, 5.0 to 5.6 mm;
+- the ureters at the kidneys' hila, 3.3 mm;
+- the bladder neck in the prostate, 3 mm.
+
+*Contacts of 3.8 mm or less:*
+- the arm bones in the shoulder and arm muscles, and the hip bones in the hip and thigh muscles;
+- the pelvic floor against the hip and thigh muscles, 2.8 to 2.9 mm, and the abdominal wall
+  against them, 1.9 mm;
+- the parotid against the ear, 2.9 mm;
+- the pharynx at the mouth's doorway, 2.7 mm.
+
+**Thorax.** Behind the left atrium the thoracic oesophagus is flattened front to back to 0.55 to
+0.6 of its depth. That is a drawing choice sized to the room the model leaves, not a
+measurement. The female breasts are draped onto the chest wall from a hand-held table.
+
+**Head.** At least 1.27 mm separates the mouth's roof from the nasal floor, where the hard palate
+lies. The palate's real thickness is not sourced here.
+
+**Pelvis.** The bladder's floor is compressed so that it rests on the prostate, so the bladder is
+about a fifth smaller than before.
+
+**Pregnancy.**
+- Every displacement comes from the model's own uterus, through the rule that nothing may stay
+  inside it. It does not come from a cited millimetre figure per organ, because none was found.
+- The diaphragm rises 28 mm at term. That lies inside the cited 1.5 to 4 cm, and below the
+  about 5 cm of another source; both serve only as checks.
+- The rib cage does not widen in the model, because bones do not move. So at 40 weeks the
+  chest-wall muscles reach about 2.4 mm into the rib cage, and the liver up to 0.7 mm.
+- The vessel overlay follows the field. The largest growth of a gap between a vessel's end and
+  its organ is 1.9 mm.
+- An organ opened in a pregnant body still shows its interior parts where the undisplaced organ
+  was. A fix is in progress.
+
+**Breathing.** The diaphragm's breathing offset (16 mm, a display amplitude) moves only the
+diaphragm. So over each breath it dips into the liver and the stomach, which stand still, and the
+contact is exact only at the end of expiration. A fix is in progress.
+
+**Interface.**
+- On a 1440 × 900 drug page, the quick-dose row's lower edge sits under the pinned Give bar at the
+  first scroll position. It scrolls into view.
+- On phones the HUD's readout card covers the head in the home view. A fix is in progress.

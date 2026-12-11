@@ -17,6 +17,7 @@ import {
 } from '../sdf';
 import { mulberry32, ridged } from '../noise';
 import { ovals } from './kidney.parts';
+import { bladderFloorWarp } from '../models';
 
 /**
  * THE INSIDE OF THE BLADDER.
@@ -84,7 +85,10 @@ export function orificeJets(): { left: V3[]; right: V3[] } {
     const c: V3 = [a[0] - n[0] * 0.011 - Math.sign(o[0]) * 0.0015, a[1] - n[1] * 0.011 + 0.0012, a[2] - n[2] * 0.011];
     return [a, b, c];
   };
-  return { left: jet(ORIFICE_L), right: jet(ORIFICE_R) };
+  // The shell's floor was raised onto the prostate (models.ts `bladderFloorWarp`), and the parts are carried with it below, so the
+  // jets' routes are carried with them: an orifice drawn at its old height would be in the air under the new floor.
+  const lift = (path: V3[]): V3[] => path.map((p): V3 => [p[0], bladderFloorWarp(p[1]), p[2]]);
+  return { left: lift(jet(ORIFICE_L)), right: lift(jet(ORIFICE_R)) };
 }
 
 /** A small closed ring on the inner wall, round an orifice. */
@@ -126,7 +130,7 @@ function trigonePrism(grow: number): Sdf {
   return intersect(intersect(planes[0], planes[1]), planes[2]);
 }
 
-export const parts: PartBuilder = () => {
+const buildUnwarped: PartBuilder = () => {
   const out: { id: string; geometry: THREE.BufferGeometry }[] = [];
 
   // Detrusor: a thick shell of the body of the bladder and its apex, bored through at the neck.
@@ -249,5 +253,26 @@ export const parts: PartBuilder = () => {
     strands.push(tubeAlong(ring, () => 0.001, { tubular: 28, radial: 5, closed: true }));
   }
   out.push({ id: 'muscle_bundles', geometry: mergeParts(strands) });
+  return out;
+};
+
+/**
+ * THE FLOOR CARRIED ONTO THE PROSTATE (round 3, agent pv). The shell's floor was raised so that the bladder rests on the prostate
+ * instead of sinking 13 mm into it (models.ts `bladderFloorWarp`, which says why and gives the numbers). Every part above was
+ * authored against the old shell, so each vertex is carried through the same height map: the wall and mucosa stay the same
+ * distance inside the surface, the trigone stays on the inner face, and the orifices, sphincter, collar and first of the urethra
+ * follow the neck down into the base of the gland. Above the equator (the apex, the urachus) nothing moves. The map is
+ * monotone, so no part passes through another it did not already cross; normals are recomputed because a squashed triangle's
+ * old normal is wrong.
+ */
+export const parts: PartBuilder = (params) => {
+  const out = buildUnwarped(params);
+  for (const part of out) {
+    const pos = part.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pos.setY(i, bladderFloorWarp(pos.getY(i)));
+    pos.needsUpdate = true;
+    part.geometry.computeVertexNormals();
+    part.geometry.computeBoundingSphere();
+  }
   return out;
 };

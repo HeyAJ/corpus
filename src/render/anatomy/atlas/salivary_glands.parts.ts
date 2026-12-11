@@ -57,7 +57,7 @@ export const PAROTID_DUCT: V3[] = [[0.0625, 0.0055, -0.025], [0.0615, 0.002, -0.
  * mylohyoid under the sublingual gland and along its medial face, and ends on the caruncle
  * exactly where it did before (the mouth atlas's frame point, so the two atlases still agree).
  */
-export const SUBMANDIBULAR_DUCT: V3[] = [[0.0135, -0.031, -0.006], [0.009, -0.0285, 0.01], [0.0008, -0.0235, 0.0215], fromMouth(0.002, -0.008, 0.01)];
+export const SUBMANDIBULAR_DUCT: V3[] = [[0.023, -0.0255, -0.009], [0.009, -0.0285, 0.01], [0.0008, -0.0235, 0.0215], fromMouth(0.002, -0.008, 0.01)];
 /** Where the magnified acinus sits, and its duct (used by the detail module for the droplets). */
 const AC: V3 = [0, 0.01, 0.004];
 const ac = (x: number, y: number, z: number): V3 => [AC[0] + x, AC[1] + y, AC[2] + z];
@@ -115,7 +115,7 @@ function sublingualDucts(): THREE.BufferGeometry {
       const seg = t < 0.5 ? 0 : 1;
       const u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
       const f: V3 = [fold[seg][0] + u * (fold[seg + 1][0] - fold[seg][0]), fold[seg][1] + u * (fold[seg + 1][1] - fold[seg][1]), fold[seg][2] + u * (fold[seg + 1][2] - fold[seg][2])];
-      parts.push(cord([[s * 0.0095, -0.0192, f[2]], [s * f[0], f[1], f[2]]], 0.0003, 3, 4));
+      parts.push(cord([[s * 0.0095, -0.0212, f[2]], [s * f[0], f[1], f[2]]], 0.0003, 3, 4));
     }
   }
   return merge(parts);

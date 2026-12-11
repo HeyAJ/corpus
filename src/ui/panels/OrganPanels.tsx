@@ -5,7 +5,6 @@ import type { WaveformRing } from '../../bridge/ring';
 import { WaveformStrip } from '../components/WaveformStrip';
 import {
   BloodPressurePill,
-  ConditionTag,
   DotMatrix,
   MetricPill,
   OrganChip,
@@ -805,15 +804,5 @@ export const PANELS = {
   skeletal: OrganTelemetryPanel,
   muscular: OrganTelemetryPanel,
 } as const;
-
-export function ConditionStack({ conditions }: { conditions: SimSnapshot['conditions'] }) {
-  return (
-    <div className={styles.conditions} data-conditions>
-      {conditions.map((c) => (
-        <ConditionTag key={c.id} tag={c} />
-      ))}
-    </div>
-  );
-}
 
 export { DotMatrix };

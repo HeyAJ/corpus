@@ -22,13 +22,24 @@ import { add, bead as beadAt, beads as beadsOf, cord, fibonacciSphere, sample, u
  * corpuscles, septa. No physiological numbers are involved.
  */
 
-const LOBE = (s: number): V3 => [s * 0.011, s > 0 ? 0.002 : -0.002, 0];
-const R: V3 = [0.013, 0.03, 0.0065];
+/**
+ * The lobes' centres and radii, in step with the shell (models.ts thymus). MOVED IN AUDIT ROUND 3
+ * (hn): the lobes were 5.6 mm inside the heart (the back face of the lower left lobe, and the
+ * great-vessel roots above it) when they sat at z 0 and ran 30 mm each way from y +-0.002. Gray's 42nd
+ * puts the thymus in the anterior mediastinum ON the pericardium and in FRONT of the great vessels,
+ * so the lobes are carried 3 mm forward (z 0.003; the sternum's back face is about 7 mm further on),
+ * shortened to a 26 mm half-length and raised 6.5 mm (right) and 6.5 mm (left) so the lower tips clear
+ * the heart's top. The thymus is the organ of childhood and is largely fat in an adult, so the
+ * shorter gland is not the less true. Every number is a drawing choice, not a measurement. The z of
+ * the lobe centre is added to everything that used to be drawn at an absolute z.
+ */
+const LOBE = (s: number): V3 => [s * 0.011, s > 0 ? 0.0085 : 0.0045, 0.003];
+const R: V3 = [0.013, 0.026, 0.0065];
 
 /** Artery and vein centrelines for one lobe (s = +1 patient's right). Exported for the flows. */
 export function thymusPaths(s: number): { artery: V3[]; vein: V3[] } {
   const c = LOBE(s);
-  const at = (dx: number, dy: number, dz: number): V3 => [c[0] + s * dx, c[1] + dy, dz];
+  const at = (dx: number, dy: number, dz: number): V3 => [c[0] + s * dx, c[1] + dy, c[2] + dz];
   return {
     artery: [at(0.009, -0.014, -0.002), at(0.003, -0.01, -0.0025), at(0, -0.003, -0.0015), at(-0.001, 0.006, 0)],
     vein: [at(0, 0.006, 0), at(0, 0.016, -0.001), at(-0.002, 0.025, -0.002)],
@@ -45,7 +56,7 @@ export const parts: PartBuilder = () => {
   const cell = 0.0017;
   const lobeBox = (s: number): [V3, V3] => {
     const c = LOBE(s);
-    return [[c[0] - 0.015, c[1] - 0.032, -0.008], [c[0] + 0.015, c[1] + 0.032, 0.008]];
+    return [[c[0] - 0.015, c[1] - 0.032, c[2] - 0.008], [c[0] + 0.015, c[1] + 0.032, c[2] + 0.008]];
   };
   const lobeAt = (s: number, f: V3) => ellipsoid(LOBE(s), [R[0] * f[0], R[1] * f[1], R[2] * f[2]]);
   const perLobe = (f: V3, cl: number) => mergeParts([1, -1].map((s) => {
@@ -68,13 +79,13 @@ export const parts: PartBuilder = () => {
         x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1;
         if (x * x + y * y + z * z <= 1) break;
       }
-      corpuscles.push(bead([c[0] + x * 0.0055 * 0.6, c[1] + y * 0.024 * 0.75, z * 0.0022 * 0.55], 0.0006 + 0.0003 * rnd()));
+      corpuscles.push(bead([c[0] + x * 0.0055 * 0.6, c[1] + y * 0.024 * 0.75, c[2] + z * 0.0022 * 0.55], 0.0006 + 0.0003 * rnd()));
     }
     // Septa: spokes at five levels up the lobe, lateral, front and back, capsule to medulla edge.
     for (const yf of [-0.6, -0.3, 0, 0.3, 0.6]) {
       const ring = Math.sqrt(1 - yf * yf);
       for (const a of [0, Math.PI / 2, (3 * Math.PI) / 2]) {
-        const p = (n: number): V3 => [c[0] + s * R[0] * n * ring * Math.cos(a), c[1] + R[1] * yf, R[2] * n * ring * Math.sin(a)];
+        const p = (n: number): V3 => [c[0] + s * R[0] * n * ring * Math.cos(a), c[1] + R[1] * yf, c[2] + R[2] * n * ring * Math.sin(a)];
         septa.push(tubeAlong([p(0.85), p(0.55)], () => 0.0004, { tubular: 4, radial: 4 }));
       }
     }
@@ -123,10 +134,10 @@ export const parts: PartBuilder = () => {
       }
     }
     // Fat: pale beads halfway between the cortex surface and the lobe surface, around the lobe.
-    for (const d of dirs) fat.push([c[0] + d[0] * R[0] * 0.81, c[1] + d[1] * R[1] * 0.81, d[2] * R[2] * 0.81 * 0.9]);
+    for (const d of dirs) fat.push([c[0] + d[0] * R[0] * 0.81, c[1] + d[1] * R[1] * 0.81, c[2] + d[2] * R[2] * 0.81 * 0.9]);
   }
 
-  const [bmin, bmax]: [V3, V3] = [[-0.028, -0.036, -0.008], [0.028, 0.036, 0.008]];
+  const [bmin, bmax]: [V3, V3] = [[-0.028, -0.036, -0.005], [0.028, 0.044, 0.013]];
   return [
     { id: 'right_lobe', geometry: polygonise(lobeAt(1, [0.87, 0.93, 0.75]), ...lobeBox(1), { cell }) },
     { id: 'left_lobe', geometry: polygonise(lobeAt(-1, [0.87, 0.93, 0.75]), ...lobeBox(-1), { cell }) },

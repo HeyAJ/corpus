@@ -259,6 +259,26 @@ a.item {
 }
 
 /*
+ * SHORT LANDSCAPE (844 x 390): THE LEGENDS STAND IN THE DOCK ROW, BESIDE THE LAYERS CHIP. Above the
+ * chip there is no room on so short a screen: the HUD's readout rows reach down to about 250 px, and
+ * the legends column (52 px above the bar) sat at about 190 to 215 px, so "Insulin" and "Glucagon"
+ * printed through "CO 5.3 L/min", "SV" and "EDV" (the checker's TEXTHIT, 8 of them, in the
+ * overlays state). The Layers chip already stands in the dock's own row here (layers.module.css),
+ * so the legends do too: to its right, bottom edge on the dock row's bottom, laid out in a row.
+ * 176 px is the menu chip, the Layers chip (about 110 px) and the gaps; the column is capped to the
+ * room under the readouts (250 px, a display choice) and the hormone list scrolls inside itself.
+ */
+@media (max-height: 560px) and (min-width: 721px) {
+  .legends {
+    left: calc(var(--inset-hud) + 46px + 10px + 120px + 8px);
+    bottom: var(--corpus-dock-bottom, 8px);
+    flex-direction: row;
+    align-items: flex-end;
+    max-height: calc(100% - var(--corpus-dock-bottom, 8px) - 250px);
+  }
+}
+
+/*
  * PHONE, A CARD IS OPEN: THE CORNER SWITCHES AND THE HORMONE LEGEND STEP OUT OF THE WAY.
  * A bottom sheet or the resuscitation card covers the bottom-left corner of the stage, so
  * the four switches (and the legends above them) were still in the DOM, still looked

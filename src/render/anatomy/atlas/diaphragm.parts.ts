@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PartBuilder } from '../parts';
-import { DIAPHRAGM_FOOTPRINT, diaphragmHeight } from '../models';
+import { DIAPHRAGM_FOOTPRINT, crusPath, diaphragmHeight, diaphragmZ } from '../models';
 import { mergeParts, tubeAlong, type V3 } from '../sdf';
 
 /**
@@ -46,12 +46,17 @@ export function tendonFraction(theta: number): number {
 function onSheet(f: number, theta: number, lift: number): V3 {
   const x = A * f * Math.cos(theta);
   const z = B * f * Math.sin(theta);
-  return [x, diaphragmHeight(x, z) + lift, z];
+  return [x, diaphragmHeight(x, z) + lift, diaphragmZ(x, z)];
 }
 
-/** A point given by (x, z) on the sheet, lifted. */
+/**
+ * A point given by (x, z) on the sheet, lifted. The z is passed through `diaphragmZ` exactly as the
+ * shell's own vertices are (audit round 3, hn): near the midline the sheet is pressed forward onto
+ * the front of the vertebral column, so a part laid on it must be pressed with it or it would float
+ * behind the shell, inside the spine.
+ */
 function at(x: number, z: number, lift: number): V3 {
-  return [x, diaphragmHeight(x, z) + lift, z];
+  return [x, diaphragmHeight(x, z) + lift, diaphragmZ(x, z)];
 }
 
 /**
@@ -137,17 +142,10 @@ function costalMuscle(): THREE.BufferGeometry {
   return mergeParts(list);
 }
 
-/** A crus: the tendon-and-muscle band that anchors the sheet to the lumbar spine. Same path as the shell's, a little slimmer. */
+/** A crus: the tendon-and-muscle band that anchors the sheet to the lumbar spine. Same course as the shell's (`crusPath`), a little slimmer, so it rests on the vertebral face and lies inside the shell's crus. */
 function crus(s: number, bottom: number): THREE.BufferGeometry {
-  return tubeAlong(
-    [
-      [s * 0.014, diaphragmHeight(s * 0.014, -0.07), -0.07],
-      [s * 0.011, -0.05, -0.064],
-      [s * 0.008, bottom, -0.058],
-    ],
-    (t) => 0.0042 - 0.0022 * t,
-    { tubular: 16, radial: 6 },
-  );
+  const radius = (t: number): number => 0.0035 - 0.0017 * t;
+  return tubeAlong(crusPath(s, bottom, radius), radius, { tubular: 16, radial: 6 });
 }
 
 /** A ring of tube laid on the sheet round (cx, cz), radius r: the margin of an opening. */
@@ -223,18 +221,21 @@ const dome = (right: boolean): THREE.BufferGeometry =>
 export const parts: PartBuilder = () => [
   { id: 'central_tendon', geometry: centralTendon() },
   { id: 'costal_muscle', geometry: costalMuscle() },
-  { id: 'right_crus', geometry: crus(1, -0.098) },
-  { id: 'left_crus', geometry: crus(-1, -0.084) },
+  { id: 'right_crus', geometry: crus(1, -0.075) },
+  { id: 'left_crus', geometry: crus(-1, -0.065) },
   // The IVC passes through the tendon to the right of the midline.
   { id: 'caval_opening', geometry: opening(0.034, 0.004, 0.009, 0.0014) },
-  // The oesophagus passes through muscle, left of the midline and further back.
-  { id: 'oesophageal_hiatus', geometry: opening(-0.012, -0.042, 0.0065, 0.0013) },
-  // The aorta passes behind the diaphragm, between the crura, in the midline.
-  { id: 'aortic_hiatus', geometry: opening(0, -0.066, 0.0085, 0.0013) },
+  // The oesophagus passes through muscle, left of the midline and IN FRONT of the aortic opening (Gray's:
+  // oesophageal hiatus at T10, aortic at T12). Both openings, the median arcuate ligament and the crura
+  // were authored 30 to 55 mm behind the centre, where the sheet ran through the vertebral column
+  // (audit round 3, hn); they now lie on the sheet in front of the spine. Drawing choices, not measurements.
+  { id: 'oesophageal_hiatus', geometry: opening(-0.016, -0.004, 0.0065, 0.0013) },
+  // The aorta passes behind the diaphragm, between the crura, in the midline, on the front of the vertebral bodies; the median arcuate ligament arches across its front.
+  { id: 'aortic_hiatus', geometry: opening(0, -0.0215, 0.0085, 0.0013) },
   { id: 'phrenic_nerves', geometry: phrenicNerves() },
   { id: 'sternal_part', geometry: stern() },
   { id: 'lumbar_part', geometry: lumbar() },
-  { id: 'median_arcuate_ligament', geometry: arch([[-0.011, -0.056], [0, -0.0575], [0.011, -0.056]]) },
+  { id: 'median_arcuate_ligament', geometry: arch([[-0.011, -0.012], [0, -0.0105], [0.011, -0.012]]) },
   { id: 'medial_arcuate_ligament', geometry: mergeParts([1, -1].map((s) => arch([[s * 0.022, -0.06], [s * 0.034, -0.056], [s * 0.046, -0.05]]))) },
   { id: 'lateral_arcuate_ligament', geometry: mergeParts([1, -1].map((s) => arch([[s * 0.046, -0.05], [s * 0.058, -0.045], [s * 0.068, -0.038]]))) },
   { id: 'right_dome', geometry: dome(true) },

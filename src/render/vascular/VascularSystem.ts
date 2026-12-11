@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bloodColour } from '../anatomy/detail/blood';
 import type { SimSnapshot } from '../../bridge/types';
+import { PREGNANCY_FIELD_GLSL, PREGNANCY_UNIFORMS_GLSL, fieldUniforms, prepareField, uterusFieldBody } from '../anatomy/pregnancyDisplacement';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   buildCentrelines,
@@ -147,6 +148,24 @@ export class VascularSystem {
     uDimRadius: { value: 0 },
     uDimAmount: { value: 0 },
   };
+  /**
+   * THE PREGNANCY FIELD, on the GPU. The 60 named vessels, their ~475 twigs and the flow particles
+   * move with the organs they serve as the uterus pushes the abdomen aside (see
+   * pregnancyDisplacement.ts: one map for every soft structure). The geometry is built once, at the
+   * resting body's positions, and every vertex shader applies the field to its own position, so a
+   * week of a time-lapse costs a handful of uniform writes here and no geometry is rebuilt. With
+   * `uPregFraction` at 0 (any body that is not pregnant) the shader returns the position unchanged.
+   * The field is the same arithmetic as the organs' (the GLSL is generated from the same constants).
+   */
+  private readonly pregUniforms = {
+    uPregSource: { value: new THREE.Vector3() },
+    uPregRadii: { value: new THREE.Vector3(1, 1, 1) },
+    uPregQs: { value: new THREE.Vector3() },
+    uPregFraction: { value: 0 },
+    uPregMaxReach: { value: 0 },
+    uPregNeck: { value: new THREE.Vector4() },
+  };
+  private pregWeek = 0;
   private readonly wallSides: string[] = [];
 
   /** Per-line normalised distance of the line's midpoint from the heart, 0..1. */
@@ -236,8 +255,10 @@ export class VascularSystem {
 
     const material = new THREE.ShaderMaterial({
       name: 'VascularFlow',
-      uniforms: { uOpacity: { value: 0.85 }, ...this.dimUniforms },
+      uniforms: { uOpacity: { value: 0.85 }, ...this.dimUniforms, ...this.pregUniforms },
       vertexShader: /* glsl */ `
+        ${PREGNANCY_UNIFORMS_GLSL}
+        ${PREGNANCY_FIELD_GLSL}
         attribute vec3 aColour;
         attribute float aSize;
         uniform vec3 uDimCentre;
@@ -247,7 +268,8 @@ export class VascularSystem {
         varying float vKeep;
         void main() {
           vColour = aColour;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 pp = pregnancyShift(position);
+          vec4 mv = modelViewMatrix * vec4(pp, 1.0);
           // Floored: a renal artery is a fifth the radius of the aorta, and without a
           // floor its particles land under one pixel and simply vanish, which reads as
           // "no blood goes to the kidney" rather than "this vessel is narrow".
@@ -256,7 +278,7 @@ export class VascularSystem {
           gl_PointSize = clamp(aSize * (1.0 / -mv.z), 2.2, ${MAX_VESSEL_POINT_PX.toFixed(1)});
           float near = smoothstep(${VESSEL_NEAR_FADE_END_M.toFixed(3)}, ${VESSEL_NEAR_FADE_START_M.toFixed(3)}, -mv.z);
           // Focus dimming: inside the open organ's sphere the particles are drawn at 1 - amount.
-          float inside = 1.0 - smoothstep(0.8 * uDimRadius, uDimRadius, distance(position, uDimCentre));
+          float inside = 1.0 - smoothstep(0.8 * uDimRadius, uDimRadius, distance(pp, uDimCentre));
           vKeep = near * (1.0 - uDimAmount * inside);
           gl_Position = projectionMatrix * mv;
         }
@@ -341,14 +363,18 @@ export class VascularSystem {
         uTint: { value: new THREE.Color(0xc8323a) },
         uDensity: { value: density },
         ...this.dimUniforms,
+        ...this.pregUniforms,
       },
       vertexShader: /* glsl */ `
+        ${PREGNANCY_UNIFORMS_GLSL}
+        ${PREGNANCY_FIELD_GLSL}
         varying vec3 vNormalW;
         varying vec3 vViewDirW;
         varying vec3 vLocal;
         void main() {
-          vLocal = position;
-          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 pp = pregnancyShift(position);
+          vLocal = pp;
+          vec4 wp = modelMatrix * vec4(pp, 1.0);
           vNormalW = normalize(mat3(modelMatrix) * normal);
           vViewDirW = cameraPosition - wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -405,6 +431,23 @@ export class VascularSystem {
   }
 
   /**
+   * The gestational week the overlay is drawn at (0 when the body is not pregnant, which draws it
+   * exactly as before). Only a change of week writes anything: six uniforms.
+   */
+  setPregnancy(weeks: number): void {
+    if (weeks === this.pregWeek) return;
+    this.pregWeek = weeks;
+    const body = weeks >= 6 ? uterusFieldBody(weeks) : null;
+    const u = fieldUniforms(body ? prepareField(weeks, body) : null);
+    this.pregUniforms.uPregSource.value.set(...u.source);
+    this.pregUniforms.uPregRadii.value.set(...u.radii);
+    this.pregUniforms.uPregQs.value.set(...u.qs);
+    this.pregUniforms.uPregFraction.value = u.fraction;
+    this.pregUniforms.uPregMaxReach.value = u.maxReach;
+    this.pregUniforms.uPregNeck.value.set(...u.neck);
+  }
+
+  /**
    * Thin the overlay inside a sphere while the visitor is looking closely at a part of the organ
    * in it. Selecting the heart forces this overlay on, and when a valve or a ventricle is then
    * focused the vessel walls and the particles inside the organ lay over the very structures
@@ -425,6 +468,8 @@ export class VascularSystem {
 
   /** Called at snapshot rate (20 Hz), not per frame. */
   pushSnapshot(s: SimSnapshot): void {
+    const gravid = s.reproductive.sex === 'female' && s.reproductive.pregnancy.pregnant;
+    this.setPregnancy(gravid ? Math.max(0, Math.round(s.reproductive.pregnancy.gestationWeeks)) : 0);
     const t = s.transport;
     this.arterialSat = t.arterialSat;
     this.venousSat = t.venousSat;

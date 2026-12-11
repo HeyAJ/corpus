@@ -1595,3 +1595,108 @@ as slow when it was absent.
   showing even where its downstream effect is absent.
 - A runtime read-tracker: it cannot prove a read that happens only in a rare state, and a static
   scan sees every literal reader.
+
+## ADR-062 — The measurement toolkit lives in the repository
+
+Every audit round measured the app with scratch scripts: screenshots with layout checks,
+readability metrics, the reveal probe and organ-overlap geometry. They lived in the
+session's scratch folder. When the cloud container was replaced, they went with it, and the
+second round's agents could not verify their own work until the tools were rebuilt.
+
+**The decision.** The tools live in `tests/qa/` with a README that says what each number
+means and where it can mislead:
+- `shot.cjs`, `metrics.cjs`, `reveal.cjs` and `common.cjs` are browser tools under plain node.
+- `geometry.ts` runs under vite-node.
+
+They measure the app as it is and never change it. The `.cjs` files are outside ESLint and keep
+working when the TypeScript project is broken, which is when a screenshot is most wanted.
+`geometry.ts` is type-checked and linted like any source. None of them runs in CI or under
+vitest: they are probes, run one process at a time, with at most two browsers across all
+processes.
+
+**Rejected.**
+- Running them in CI: software WebGL on a shared runner makes their timings and screenshots
+  unreliable, and a flaky gate is worse than none.
+- Keeping them out of the repository: a replaced container erases them.
+
+## ADR-063 — Organs press on one another; a contact is carved, not overlapped
+
+The geometry audit found organs drawn inside one another:
+- the heart 33 mm inside the left lung;
+- the liver and stomach 29 mm into each other;
+- the right adrenal mostly inside the liver;
+- the bladder 13 mm into the prostate.
+
+Each organ had been drawn on its own. Gray's describes these organs as touching, with
+impressions where they meet: the cardiac notch, the gastric and renal impressions of the liver,
+the spleen's gastric and renal impressions.
+
+**The decision.** Where two organs meet, the smaller or less connected one is cut by the other's
+own shape, with a 0.8 mm display gap (`seenFrom`, `pressedBy` in `models.ts`).
+- The lungs are cut by the heart grown 8 mm, which gives the cardiac notch.
+- The liver is cut by the stomach, the right kidney, the right adrenal and the gallbladder.
+- The spleen and the pancreas are cut by their neighbours.
+- The breasts are draped on the chest wall.
+
+Where the resting surface must follow another organ, a generated table holds it, as `FLOOR_MM`
+holds the skull's floor under the brain: `LIFT_MM10` holds the diaphragm's dome on the liver and
+stomach, and `CHEST_WALL_FRONT_MM` holds the breasts' drape. Contacts that are anatomy are kept
+and argued: the ureter in the bladder wall, the cervix in the vaginal vault, the oesophagus at the
+cardia.
+
+**Rejected.**
+- Shrinking organs until they stop touching: that loses the impressions that teach how the
+  organs lie.
+- Moving the heart or the brain: too much hangs on them (vessels, conduction, the brain's carve
+  over the orbits).
+
+**Cost.** Each generated table must be regenerated when the organ it was fitted to is redrawn.
+CLAUDE.md lists them.
+
+## ADR-064 — Pregnancy moves every soft structure through one fold-free field
+
+The first pregnancy displacement pushed a LIST of abdominal organs out of the growing uterus.
+The organs it moved were driven into the ones it did not: at 40 weeks the diaphragm sat 34 mm
+inside the right lung and the stomach 17 mm inside the heart. It also drove organs back into the
+spine, and the vessel and nerve overlays stayed where they were.
+
+**The decision.** One continuous, injective field is applied to EVERY soft structure in its
+reach: every organ except the bones, the uterus and the fetus, the muscles, the vessels, the
+nerves and the hormone anchors. An injective map cannot make two shapes overlap that did not
+overlap before, so the only new contacts possible are against the bones, which do not move. Those
+are measured.
+- **Direction.** The field is radial from a source low and back inside the uterus, with its reach
+  shortened for rays pointing backward, down and sideways. The uterus grows forward and up, not
+  into the spine.
+- **Overlays.** The vessels and nerves apply it in their vertex shaders, so a week change
+  rebuilds nothing.
+- **Size.** It comes from the model's own uterus. The diaphragm's resulting 28 mm rise at term is
+  checked against, not fitted to, the cited 1.5–4 cm and about 5 cm.
+- **Result.** At 28 and 40 weeks the pairs deeper than the non-pregnant body by more than 0.5 mm
+  went from 46 and 49 to none.
+
+**Rejected.**
+- A list of displaced organs, however long: every organ left off it becomes a collision.
+- A physics simulation of soft tissue: it is far beyond a 10 ms frame, and no sourced tissue
+  constants were available.
+- Shrinking the uterus to fit: the fundal heights are cited.
+
+**Not yet done** (being fixed): an opened organ's interior parts still sit where the undisplaced
+organ was.
+
+## ADR-065 — Alarm tags measure their room, and an alarm is never hidden
+
+On small and landscape phones the column of condition tags ran over the permanent disclaimer
+footer and over an open sheet's Close button. CSS rules hid the tags in some layouts to avoid
+this, which is worse: an alarm that is not shown.
+
+**The decision.** `ConditionStack` measures the free room for the tags: below the HUD, beside any
+open sheet or card, above the bottom bar, and clear of the brain scan. It shows the most severe
+tags that fit, then a "+N more" chip in the colour of the worst hidden alarm. The chip opens the
+full list in a scrollable popover. The CSS that hid tags was removed. Accessible names and
+severity order are kept.
+
+**Rejected.**
+- Shrinking the tags below the type scale (ADR-038).
+- Letting them scroll in place: a scrolled-away alarm is as hidden as a hidden one, and nothing
+  says it is there.

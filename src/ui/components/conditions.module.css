@@ -1,0 +1,138 @@
+/*
+ * THE ALARM COLUMN (ConditionStack.tsx). Condition tags, top-right, most severe first.
+ *
+ * The column hangs from the top-right corner exactly as before; what changed is that the
+ * component measures its free room and the stylesheet only has to say where the corner is. The
+ * old rules that hid the column behind the drug drawer and beside a pinned brain scan are gone:
+ * an alarm is never silently hidden, so those two cases are now handled by the measurement
+ * (the column goes below the scan; it collapses to a "+N more" chip when the drawer leaves no
+ * room), and the chip is always reachable.
+ */
+
+.conditions {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 22px);
+  right: var(--inset-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  max-width: 46vw;
+  /* Above the panel sheet (24) and the brain scan card (20), but under the bottom bar (45): the
+     column is kept off every sheet by measurement, and this order only matters in the one
+     degenerate case, a full-height phone drawer, where the chip must still be reachable. */
+  z-index: 28;
+}
+
+/* On a phone the speed chip takes the top-right corner; the tags start below it.
+   THIS RULE MUST COME AFTER the base .conditions rule above. It used to sit near the top of
+   the file, where the later base rule (same specificity) overrode it, so on a phone the
+   first alarm pill was painted straight over the clock chip (the checker printed
+   "Hypovolemia" x "01"). The 78 px is the chip's 22 px offset plus its 44 px minimum
+   height plus a gap: a layout choice, not a measured value. */
+@media (max-width: 720px) {
+  .conditions {
+    top: calc(env(safe-area-inset-top, 0px) + 78px);
+  }
+}
+
+/* With a panel open on a wide screen the sheet takes the top-right corner, so the tags
+   step left of it rather than sitting under the card. (On a phone the sheet is at the
+   bottom and the tags keep their corner.) */
+@media (min-width: 721px) {
+  :global([data-sheet='open']) .conditions {
+    right: calc(min(380px, 38vw) + 32px);
+  }
+}
+
+/* On a tablet or a landscape phone that move puts the tags under the speed pill (the pill
+   reaches right past the card's left edge in this range; see --card-top in tokens.css), and
+   at 844 x 390 with an alarm up "Hypovolemia" printed through the pill's 30x button. The tags
+   start below the pill there, as they do on a phone. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  :global([data-sheet='open']) .conditions {
+    top: var(--sheet-top-clear);
+  }
+}
+
+/*
+ * The "+N more" chip. It is as tall as a touch target (44 px) and takes the colour family of the
+ * most severe condition it holds, so a critical alarm that has scrolled into the list is still
+ * announced by a red chip, not a neutral one. The ink and fill pairs are the tag tokens, already
+ * measured at 4.5:1 or better.
+ */
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--size-tag);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.more_critical {
+  background: var(--severity-critical-bg);
+  color: var(--severity-critical-ink);
+}
+
+.more_warn {
+  background: var(--severity-warn-bg);
+  color: var(--severity-warn-ink);
+}
+
+.more_watch {
+  background: var(--sheet-bg);
+  color: var(--severity-watch-ink);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/*
+ * The full list. It scrolls inside its own bounds (max-height is set inline from the measured
+ * room above the bottom bar) so it can never run over the footer. Opaque enough that the body
+ * behind it does not show through the tags' text.
+ */
+.popover {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  pointer-events: auto;
+}
+
+/* The close control at the head of the open list, as tall as a touch target (44 px). */
+.hideList {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg-strong);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.hideList:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

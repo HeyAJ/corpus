@@ -10,6 +10,7 @@ import { fetalFit, gravidBody, type FetalFit } from '../anatomy/models';
 import { activityColour, activityColourBelow } from './activityRamp';
 import { ALARM_HEX } from './alarmOrgans';
 import { amnioticSacRadii } from '../anatomy/atlas/uterus.parts';
+import { displaceArray, fieldMayTouch, isDisplacedOrgan, prepareField, uterusFieldBody, type PreparedField, type UterusBody } from '../anatomy/pregnancyDisplacement';
 import { ANATOMY, atlasOf } from '../../data/anatomy';
 import { LAYER_LOOK, layerBuildNeeded, layerOrganInBody, layerOrganVisible, noLayers, type LayerFlags, type LayerId } from './layers';
 
@@ -130,6 +131,9 @@ const WHITE = new THREE.Color(0xffffff);
  * order-independence argument above are untouched. The numbers were set by eye on the
  * heart (the worst case) and are drawing choices.
  */
+const IDENTITY = new THREE.Matrix4();
+/** Main-thread milliseconds one frame may spend rewriting displaced structures after a week change. A cost choice. */
+const DISPLACE_BUDGET_MS = 2.5;
 const RECEDE_DENSITY = 0.22;
 
 /**
@@ -276,6 +280,24 @@ export interface OrganHandle {
   fitWeek: number;
   rawCentre: THREE.Vector3;
   rawRadius: number;
+  /**
+   * PREGNANCY DISPLACEMENT (see pregnancyDisplacement.ts). For every soft structure (all organs
+   * but the uterus, the fetus and the bones): the positions exactly as the geometry factory built
+   * them, kept so that every week's displacement is computed from the BASE shape (never from the
+   * last week's displaced one, which would accumulate), and the week the live positions were last
+   * written for (-1: never).
+   */
+  basePositions: Float32Array | null;
+  displacedWeek: number;
+  /**
+   * The bounding sphere of the BASE shape in the world (centre, radius), so that a structure that
+   * lies wholly beyond the push's reach (the head, the arms, the legs) is skipped without a loop,
+   * and whether the live positions currently differ from the base ones (so that such a structure
+   * is rewritten to its base only if it was ever moved).
+   */
+  baseWorldCentre: THREE.Vector3;
+  baseWorldRadius: number;
+  displacedLive: boolean;
 }
 
 export class OrganSet {
@@ -289,6 +311,15 @@ export class OrganSet {
   totalTriangles = 0;
 
   private body: BodyKind = { sex: 'male', pregnant: false, gestationWeeks: 0 };
+  /**
+   * Organs whose displaced positions are out of date because the week changed. They are rewritten
+   * a few per frame in `update` (a time-lapse changes the week every few frames and a rewrite of
+   * all the organs within the uterus's reach, with normals, is several milliseconds), except that an organ that has just
+   * arrived is displaced at once so it is never drawn through the uterus.
+   */
+  private readonly displaceQueue = new Set<OrganHandle>();
+  /** The prepared pregnancy field of the last week asked for (see `fieldFor`). */
+  private fieldCache: { week: number; field: PreparedField | null } = { week: -1, field: null };
   /** Which layers are switched on, and the selected organ: together they decide what a layer organ does. */
   private layers: LayerFlags = noLayers();
   private selectedId: OrganId | null = null;
@@ -450,6 +481,11 @@ export class OrganSet {
       fitWeek: -1,
       rawCentre: new THREE.Vector3(),
       rawRadius: 0.05,
+      basePositions: null,
+      displacedWeek: -1,
+      baseWorldCentre: new THREE.Vector3(),
+      baseWorldRadius: 0,
+      displacedLive: false,
     };
   }
 
@@ -464,7 +500,10 @@ export class OrganSet {
     const previousWeek = this.body.pregnant ? Math.max(0, Math.round(this.body.gestationWeeks)) : 0;
     const changed = body.sex !== this.body.sex || body.pregnant !== this.body.pregnant || week !== previousWeek;
     this.body = { ...body };
-    if (changed) this.applyBody();
+    if (changed) {
+      this.applyBody();
+      this.queueDisplacement();
+    }
   }
 
   private wants(def: OrganDef): boolean {
@@ -592,6 +631,22 @@ export class OrganSet {
     h.solid.geometry = geometry;
     if (h.fluid) h.fluid.geometry = geometry;
     this.totalTriangles += triangleCount(geometry);
+    // A displaced organ keeps its base positions and is shown displaced for the current week.
+    h.basePositions = null;
+    h.displacedWeek = -1;
+    h.displacedLive = false;
+    if (isDisplacedOrgan(h.id, h.def.layer)) {
+      const position = geometry.getAttribute('position');
+      h.basePositions = Float32Array.from(position.array as ArrayLike<number>);
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const bs = geometry.boundingSphere;
+      if (bs) {
+        // The organ's own rotation (the spleen and the kidneys are drawn turned) carries the sphere's centre.
+        h.baseWorldCentre.copy(bs.center).applyMatrix4(this.rotationOf(h) ?? IDENTITY).add(h.basePosition);
+        h.baseWorldRadius = bs.radius;
+      }
+      this.displace(h);
+    }
 
     const sphere = geometry.boundingSphere ?? new THREE.Sphere(new THREE.Vector3(), 0.05);
     h.centroid.copy(h.basePosition).add(sphere.center);
@@ -604,6 +659,89 @@ export class OrganSet {
     if (firstTime) h.appear = 0;
     this.setMeshVisibility(h);
     this.refreshPickTargets();
+  }
+
+  /** The gestational week the uterus is drawn at: 0 unless the body is pregnant. */
+  private currentWeek(): number {
+    return this.body.pregnant ? Math.max(0, Math.round(this.body.gestationWeeks)) : 0;
+  }
+
+  /** The push body of the gravid uterus in the world, or null when this body is not drawn with a gravid uterus. */
+  private uterusBody(week: number): UterusBody | null {
+    if (week < 6 || this.body.sex !== 'female') return null;
+    return uterusFieldBody(week);
+  }
+
+  /** The prepared field for a week, cached because every organ of one week uses the same one. */
+  private fieldFor(week: number): PreparedField | null {
+    if (this.fieldCache.week !== week) {
+      const body = this.uterusBody(week);
+      this.fieldCache = { week, field: body ? prepareField(week, body) : null };
+    }
+    return this.fieldCache.field;
+  }
+
+  /** The organ's authored rotation as a matrix, or null when it has none (and no pitch is added: that is a display pose). */
+  private rotationOf(h: OrganHandle): THREE.Matrix4 | null {
+    const r = h.def.rotation;
+    if (!r) return null;
+    return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r[0], r[1], r[2], 'XYZ'));
+  }
+
+  /**
+   * Write the displaced positions of one structure for the current week from its base positions,
+   * then refresh normals, bounds and the numbers the camera and labels read. The field is a
+   * function of the WORLD point, so the structure's own rotation (the spleen, the kidneys) is
+   * applied on the way in and undone on the way out; `displaceArray` does both. A structure that
+   * lies wholly beyond the reach is not looped over at all, and one that was never moved is not
+   * rewritten, which is what keeps a week change of a time-lapse cheap: most of the 49 structures
+   * are the head, the limbs and the back, far from any uterus.
+   */
+  private displace(h: OrganHandle): boolean {
+    const base = h.basePositions;
+    if (!base) return false;
+    const week = this.currentWeek();
+    const field = this.fieldFor(week);
+    const position = h.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const live = position.array as Float32Array;
+    if (live.length !== base.length) return false;
+    const touched = field !== null && fieldMayTouch(field, h.baseWorldCentre.x, h.baseWorldCentre.y, h.baseWorldCentre.z, h.baseWorldRadius);
+    if (!touched) {
+      h.displacedWeek = week;
+      if (!h.displacedLive) return false;
+      live.set(base);
+      h.displacedLive = false;
+    } else {
+      const o = h.basePosition;
+      const rot = this.rotationOf(h);
+      const moved = displaceArray(field, base, live, [o.x, o.y, o.z], rot ? rot.elements : null);
+      h.displacedWeek = week;
+      // The bounding sphere of a long structure (a muscle that runs head to pelvis, the trachea)
+      // reaches into the push although no vertex of it does: nothing was written that differs from
+      // the base, so there are no normals or bounds to refresh either.
+      if (moved === 0 && !h.displacedLive) return false;
+      h.displacedLive = moved > 0;
+    }
+    position.needsUpdate = true;
+    if (h.geometry.index) h.geometry.computeVertexNormals();
+    h.geometry.computeBoundingSphere();
+    h.geometry.computeBoundingBox();
+    const sphere = h.geometry.boundingSphere;
+    if (sphere) {
+      h.centroid.copy(h.basePosition).add(sphere.center);
+      h.boundingRadius = sphere.radius;
+      h.rawCentre.copy(sphere.center);
+      h.rawRadius = sphere.radius;
+    }
+    return true;
+  }
+
+  /** Mark every built, displaced organ for a rewrite at the current week. */
+  private queueDisplacement(): void {
+    const week = this.currentWeek();
+    for (const h of this.organs.values()) {
+      if (h.basePositions && h.built && h.displacedWeek !== week) this.displaceQueue.add(h);
+    }
   }
 
   private setMeshVisibility(h: OrganHandle): void {
@@ -675,6 +813,19 @@ export class OrganSet {
 
   /** Advance the state tweens, the fade-in and the activity tint. `dtMs` is real time. */
   update(dtMs: number): void {
+    // The queue is worked off against a TIME budget, not a count: a heart or a lung (7,000 vertices
+    // and their normals) costs about 3 ms and a kidney a fraction of that, and a week change of the
+    // time-lapse queues up to some thirty structures (a median of about 12 ms in all, 29 ms at
+    // worst, measured with the muscle layer on). Each frame takes at least one and stops once it has
+    // spent DISPLACE_BUDGET_MS, so the cost is spread over frames and never lands on one. Only a
+    // structure that is actually rewritten costs anything: the ones far from the uterus are settled
+    // without a loop (see `displace`).
+    const started = performance.now();
+    for (const h of this.displaceQueue) {
+      this.displaceQueue.delete(h);
+      if (h.displacedWeek !== this.currentWeek()) this.displace(h);
+      if (performance.now() - started >= DISPLACE_BUDGET_MS) break;
+    }
     const activityBlend = 1 - Math.exp(-dtMs / ACTIVITY_TAU_MS);
 
     // See RECEDE_DENSITY: 1 while some organ is open, eased so nothing pops.

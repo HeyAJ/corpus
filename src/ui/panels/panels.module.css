@@ -77,50 +77,7 @@
   font-size: var(--text-md);
 }
 
-/* --- condition tags, top-right, most severe first ----------------------- */
-
-.conditions {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 22px);
-  right: var(--inset-hud);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: none;
-  max-width: 46vw;
-}
-
-/* On a phone the speed chip takes the top-right corner; the tags start below it.
-   THIS RULE MUST COME AFTER the base .conditions rule above. It used to sit near the top of
-   the file, where the later base rule (same specificity) overrode it, so on a phone the
-   first alarm pill was painted straight over the clock chip (the checker printed
-   "Hypovolemia" x "01"). The 78 px is the chip's 22 px offset plus its 44 px minimum
-   height (it was 36 px, hence 70 px, before the touch-target fix) plus a gap: a layout choice, not a measured value. */
-@media (max-width: 720px) {
-  .conditions {
-    top: calc(env(safe-area-inset-top, 0px) + 78px);
-  }
-}
-
-/* With a panel open on a wide screen the sheet takes the top-right corner, so the tags
-   step left of it rather than sitting under the card. (On a phone the sheet is at the
-   bottom and the tags keep their corner.) */
-@media (min-width: 721px) {
-  :global([data-sheet='open']) .conditions {
-    right: calc(min(380px, 38vw) + 32px);
-  }
-}
-
-/* On a tablet or a landscape phone that move puts the tags under the speed pill (the pill
-   reaches right past the card's left edge in this range; see --card-top in tokens.css), and
-   at 844 x 390 with an alarm up "Hypovolemia" printed through the pill's 30x button. The tags
-   start below the pill there, as they do on a phone. */
-@media (min-width: 721px) and (max-width: 1100px) {
-  :global([data-sheet='open']) .conditions {
-    top: var(--sheet-top-clear);
-  }
-}
+/* The condition tags moved to components/conditions.module.css (ConditionStack.tsx). */
 
 /* --- GI transit list ---------------------------------------------------- */
 
@@ -188,31 +145,4 @@
 .transitVolume {
   grid-area: volume;
   text-align: right;
-}
-
-/*
- * PHONE, DRUG DRAWER OPEN: the alarm pills step aside. The drawer is a modal bottom sheet
- * taller than the other sheets (56vh), and a long column of pills (cardiac arrest shows
- * nine) reached down into its category chips, so "Cardiac Arrest" was painted over
- * "Antiarrhythmics". The pills are display-only and come straight back when the drawer
- * closes; the HUD and the rhythm readout above still say the body is in trouble.
- */
-@media (max-width: 720px) {
-  :global([data-drawer-open='open']) .conditions {
-    display: none;
-  }
-}
-
-/*
- * PHONE, BRAIN SCAN PINNED WITH NO SHEET OPEN: the card sits in the right-hand column, where
- * the pills also stack, so the pills would be painted through it. The pill text and the
- * scan legend are both text and neither may hide the other; the scan is the thing the
- * visitor asked to keep, so the pills step aside, exactly as they do for the drawer. The
- * HUD and the rhythm readout still say the body is in trouble. (With a sheet open the card
- * moves left instead, brainscan.module.css, and the pills stay.)
- */
-@media (max-width: 720px) {
-  :global([data-card='closed']):has([data-scan]) .conditions {
-    display: none;
-  }
 }
