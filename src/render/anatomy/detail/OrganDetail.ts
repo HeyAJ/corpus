@@ -8,6 +8,7 @@ import type { PartGeometry } from '../parts';
 import { DETAIL_SPECS } from '../atlas/details';
 import type { V3 } from '../sdf';
 import { FlowField } from './FlowField';
+import { displaceOrganVertices, fieldForBody, isDisplacedOrgan, type PreparedField } from '../pregnancyDisplacement';
 import { createPartMaterial } from './PartMaterial';
 import { patchForCut, setCut, sliceKeeps, type CutUniforms, type SlicePlane } from '../../materials/sliceCut';
 import type { DetailContext, FlowSpec, OrganDetailSpec, PartHandle } from './types';
@@ -117,6 +118,13 @@ const HIGHLIGHT_TAU_S = 0.08;
 const NEUTRAL = 0xc8b8aa;
 /** Atlases whose interior changes with the gestational week. */
 const WEEK_ATLASES = new Set(['uterus', 'fetus']);
+/**
+ * Main-thread milliseconds one frame may spend moving an OPEN organ's parts after the gestational
+ * week changed (the same figure, and the same reason, as DISPLACE_BUDGET_MS in OrganSet: a
+ * time-lapse changes the week many times a second and the shells of the whole body already take
+ * their share of the frame). A cost choice, not an anatomical number.
+ */
+const DISPLACE_BUDGET_MS = 2.5;
 
 interface DebugWindow {
   __corpusDetailDebug?: boolean;
@@ -151,6 +159,14 @@ class PartEntry implements PartHandle {
   activityId: string;
   /** The strongest reveal among this part's children this frame, 0 when it has none or none show. */
   childReveal = 0;
+  /**
+   * The part's vertices as the worker built them (organ frame, no pregnancy). Copied only when a
+   * pregnancy field first touches the part, so a body that is not pregnant allocates nothing and
+   * its geometry is never written: the non-pregnant body stays bit-for-bit what it was.
+   */
+  basePositions: Float32Array | null = null;
+  /** Whether the live positions currently differ from `basePositions`. */
+  displacedLive = false;
 
   constructor(
     readonly id: string,
@@ -248,6 +264,15 @@ class Interior {
   readonly inherit: PartEntry[] = [];
   /** Scratch for the reveal rule, reused every frame. */
   readonly shown = new Set<string>();
+  /** The streams as the atlas module gave them (organ frame, no pregnancy), kept so a week change can carry them again. */
+  baseFlows: FlowSpec[] = [];
+  /** Whether the stream paths currently differ from `baseFlows`. */
+  flowsLive = false;
+  /** The gestational week the parts and streams are drawn at; -1 before the first application. */
+  displacedWeek = -1;
+  /** While a week change is being applied over several frames: the week, and how many parts are done. */
+  workWeek = -1;
+  workCursor = 0;
 
   constructor(
     readonly organId: OrganId,
@@ -280,6 +305,9 @@ export class OrganDetail {
   private readonly leaving = new Set<Interior>();
   private target: { id: OrganId; key: string } | null = null;
   private highlighted: string | null = null;
+  /** The gestational week (whole weeks, 0 when not pregnant) the last `show` was told: the week interiors are drawn at. */
+  private week = 0;
+  private fieldCache: { week: number; field: PreparedField | null } = { week: -1, field: null };
   /** The handle of the organ whose interior is wanted: its shell is cut with its parts. */
   private targetHandle: OrganHandle | null = null;
   /**
@@ -364,6 +392,10 @@ export class OrganDetail {
   show(handle: OrganHandle, gestationWeeks: number): void {
     const atlas = atlasOf(handle.def);
     const week = Math.max(0, Math.round(Number.isFinite(gestationWeeks) ? gestationWeeks : 0));
+    // Recorded BEFORE the early return below: for every organ except the uterus and the fetus the
+    // cache key does not carry the week, so a week change reaches an open liver only through here,
+    // and `step` then moves its parts to the new week within the frame budget.
+    this.week = week;
     const key = WEEK_ATLASES.has(atlas) ? `${handle.id}:${week}` : handle.id;
     if (this.target && this.target.key === key) return;
     if (this.target?.id !== handle.id) {
@@ -415,6 +447,9 @@ export class OrganDetail {
     if (interior.group.parent !== this.root) this.root.add(interior.group);
     interior.group.visible = true;
     this.current = interior;
+    // A cached interior may have been left at another week (a body switched between pregnant and
+    // not while it was closed). It is made right before its first frame, not over several.
+    if (interior.displacedWeek !== this.week) this.displaceInterior(interior, this.week, Infinity);
   }
 
   private leave(interior: Interior): void {
@@ -510,6 +545,7 @@ export class OrganDetail {
       if (entry.level > 1) interior.inherit.push(entry);
     }
 
+    interior.baseFlows = flows;
     if (flows.length > 0) {
       const field = new FlowField(flows);
       field.object.renderOrder = FLOW_RENDER_ORDER;
@@ -517,7 +553,104 @@ export class OrganDetail {
       interior.flow = field;
       interior.group.add(field.object);
     }
+    // A new interior is drawn at the current week from its first frame, never undisplaced.
+    this.displaceInterior(interior, this.week, Infinity);
     return interior;
+  }
+
+  /** The prepared pregnancy field of a week (cached: every part and stream of one week shares it), or null. */
+  private fieldFor(week: number): PreparedField | null {
+    if (this.fieldCache.week !== week) this.fieldCache = { week, field: fieldForBody('female', week) };
+    return this.fieldCache.field;
+  }
+
+  /**
+   * CARRY AN OPENED ORGAN'S INTERIOR WITH ITS SHELL. In a pregnant body OrganSet moves every soft
+   * organ's shell aside for the uterus with one fold-free field; the interior's parts are built in
+   * the organ's own frame by a worker that knows nothing of it, so at 40 weeks a liver's interior
+   * was drawn where the undisplaced liver had been, floating away from its own shell. This applies
+   * the SAME field, by the same exported function (`displaceOrganVertices`), to every part's vertices
+   * and every stream's control points: base + field(world point), evaluated at the organ's resting
+   * world place, which is where the shell evaluates it.
+   *
+   * It works through the parts one at a time and stops when `budgetMs` of this frame is spent, so a
+   * time-lapse's many week changes cannot stall a frame; the rest follows on the next frames (for a
+   * part or two the organ is a week behind, which a moving field hides). With no field (not
+   * pregnant, or under the week the push begins) a part that was never moved is not touched at all,
+   * and one that was is put back from its base copy. Returns true when the week is fully applied.
+   */
+  private displaceInterior(interior: Interior, week: number, budgetMs: number): boolean {
+    if (interior.displacedWeek === week) return true;
+    // The uterus and the fetus are what makes the push, and the skeleton is rigid: none of them is
+    // moved, so there is nothing to copy or rewrite for them (the uterus is redrawn per week instead).
+    if (!isDisplacedOrgan(interior.handle.def.id, interior.handle.def.layer)) {
+      interior.displacedWeek = week;
+      return true;
+    }
+    if (interior.workWeek !== week) {
+      interior.workWeek = week;
+      interior.workCursor = 0;
+    }
+    const field = this.fieldFor(week);
+    const started = performance.now();
+    const list = interior.partList;
+    while (interior.workCursor < list.length) {
+      this.displacePart(interior, list[interior.workCursor], field);
+      interior.workCursor++;
+      if (performance.now() - started >= budgetMs && interior.workCursor < list.length) return false;
+    }
+    this.displaceFlows(interior, field);
+    interior.displacedWeek = week;
+    interior.workWeek = -1;
+    return true;
+  }
+
+  private displacePart(interior: Interior, entry: PartEntry, field: PreparedField | null): void {
+    const geometry = entry.mesh.geometry;
+    const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const live = position.array as Float32Array;
+    if (!entry.basePositions) {
+      if (!field) return;
+      entry.basePositions = Float32Array.from(live);
+    }
+    if (!field && !entry.displacedLive) return;
+    const o = interior.handle.basePosition;
+    const moved = displaceOrganVertices(field, interior.handle.def, [o.x, o.y, o.z], entry.basePositions, live);
+    // Nothing moved and nothing was moved before (the field's reach misses this part): the
+    // geometry is what it was, so there are no normals or bounds to refresh.
+    if (moved === 0 && !entry.displacedLive) return;
+    entry.displacedLive = moved > 0;
+    position.needsUpdate = true;
+    if (geometry.index) geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    // The pivot of the part's own scale and the label anchor read this centre.
+    geometry.boundingBox?.getCenter(entry.center);
+  }
+
+  private displaceFlows(interior: Interior, field: PreparedField | null): void {
+    const flow = interior.flow;
+    if (!flow) return;
+    if (!field) {
+      if (!interior.flowsLive) return;
+      flow.retarget(interior.baseFlows);
+      interior.flowsLive = false;
+      return;
+    }
+    const o = interior.handle.basePosition;
+    const origin: V3 = [o.x, o.y, o.z];
+    let any = false;
+    const specs = interior.baseFlows.map((spec) => {
+      const base = new Float32Array(spec.path.length * 3);
+      spec.path.forEach((q, i) => base.set(q, i * 3));
+      const live = new Float32Array(base.length);
+      if (displaceOrganVertices(field, interior.handle.def, origin, base, live) > 0) any = true;
+      const path: V3[] = spec.path.map((_, i) => [live[i * 3], live[i * 3 + 1], live[i * 3 + 2]]);
+      return { ...spec, path };
+    });
+    if (!any && !interior.flowsLive) return;
+    flow.retarget(specs);
+    interior.flowsLive = any;
   }
 
   private debugEnabled(): boolean {
@@ -587,6 +720,9 @@ export class OrganDetail {
     else interior.fade = Math.max(0, interior.fade - dt / FADE_OUT_S);
     const fade = interior.fade * interior.fade * (3 - 2 * interior.fade);
     interior.time += dt;
+
+    // A week change reaches an open organ here: the parts follow the shell to the new week.
+    if (interior.displacedWeek !== this.week) this.displaceInterior(interior, this.week, DISPLACE_BUDGET_MS);
 
     // FOLLOW THE SHELL: the organ's live transform, pulse and pose included.
     const abs = interior.handle.absorption;

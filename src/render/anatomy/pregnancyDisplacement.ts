@@ -81,6 +81,7 @@
  * arithmetic; the unit test compares the GLSL text's constants against this file's.
  */
 
+import { Euler, Matrix4 } from 'three';
 import organsFile from '../../data/organs.json';
 import { organDef, organPosition } from './layout';
 import { gravidShape, lowerSegment } from './models';
@@ -431,6 +432,50 @@ export function displaceArray(f: PreparedField, base: Float32Array, live: Float3
     }
   }
   return moved;
+}
+
+/**
+ * The prepared field of a body at a gestational week, or null when this body is not drawn with a
+ * gravid uterus (not female, or under the week the push begins). The ONE place that turns a body
+ * into a field: the organ shells, the opened organs' interiors and the measuring tool all call it,
+ * so none of them can hold a private idea of where the uterus is.
+ */
+export function fieldForBody(sex: 'male' | 'female', weeks: number): PreparedField | null {
+  if (sex !== 'female') return null;
+  const body = uterusFieldBody(weeks);
+  return body ? prepareField(weeks, body) : null;
+}
+
+/**
+ * An organ's authored rotation (organs.json `rotation`, Euler XYZ radians) as the 16 column-major
+ * elements `displaceArray` expects, or null when it has none. It is the rotation three.js applies
+ * to the organ's mesh, so the field is evaluated at the point where the visitor sees the vertex.
+ */
+export function rotationElements(rotation: readonly number[] | undefined | null): ArrayLike<number> | null {
+  if (!rotation) return null;
+  return new Matrix4().makeRotationFromEuler(new Euler(rotation[0], rotation[1], rotation[2], 'XYZ')).elements;
+}
+
+/**
+ * DISPLACE ONE ORGAN'S VERTICES AS DRAWN: `live = base + field`, for an organ given by its registry
+ * entry. Skeleton, uterus and fetus are never moved (`isDisplacedOrgan`), so for them `live` is a
+ * copy of `base`. `origin` is the organ's place in the world and `base` is in its own frame, as in
+ * `displaceArray`. The renderer (OrganSet) and tests/qa/geometry.ts both call this, which is the
+ * point: an earlier copy of this arithmetic in the measuring tool went stale when the neck sphere
+ * and the organ rotations were added, and measured shells nobody sees. Returns vertices moved.
+ */
+export function displaceOrganVertices(
+  field: PreparedField | null,
+  def: { id: string; layer?: string; rotation?: readonly number[] },
+  origin: V3,
+  base: Float32Array,
+  live: Float32Array,
+): number {
+  if (!field || !isDisplacedOrgan(def.id, def.layer)) {
+    if (live !== base) live.set(base);
+    return 0;
+  }
+  return displaceArray(field, base, live, origin, rotationElements(def.rotation));
 }
 
 /**

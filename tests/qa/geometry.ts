@@ -1,7 +1,7 @@
 /**
  * ORGAN-AGAINST-ORGAN AND ORGAN-AGAINST-GLASS GEOMETRY, MEASURED ON THE SHELLS EXACTLY AS DRAWN.
  *
- *   BODY=<male|female|f12|f28|f40> [ONLY=id,id] [KINDS=default,bones,muscles] [OUT=file.json] [OPEN_AS_B=1]
+ *   BODY=<male|female|f12|f28|f40> [ONLY=id,id] [KINDS=default,bones,muscles,lymph] [OUT=file.json] [OPEN_AS_B=1]
  *     npx vite-node tests/qa/geometry.ts
  *
  * WHY THIS EXISTS. The 2026-11-27 audit found organs poking through each other (the colon on the
@@ -15,11 +15,11 @@
  *   - The recipe name and the gestational week are those OrganSet.build passes (`recipe.model`;
  *     the week only for the uterus, because OrganSet builds every other organ at week 0).
  *   - The organ's authored rotation is applied the way three.js applies Object3D.rotation.
- *   - PREGNANCY DISPLACEMENT IS APPLIED. OrganSet.displace moves the organs listed in
- *     DISPLACED_ORGANS aside for the gravid uterus, and the glass outline is fitted to those
- *     moved vertices (BodyOutline reads the live geometry). `displacedShell` below repeats that
- *     arithmetic from the same exported functions; if OrganSet.uterusBody or OrganSet.displace
- *     changes, this copy must change with it, because nothing else notices that they drifted.
+ *   - PREGNANCY DISPLACEMENT IS APPLIED, BY THE RENDERER'S OWN FUNCTION. OrganSet.displace moves
+ *     every soft organ aside for the gravid uterus, and the glass outline is fitted to those
+ *     moved vertices (BodyOutline reads the live geometry). This tool calls `fieldForBody` and
+ *     `displaceOrganVertices` from pregnancyDisplacement.ts, the very two OrganSet calls, so
+ *     there is no copy to go stale (the old copy lacked the neck sphere and the organ rotations).
  *   - The renderer's mirror in x is NOT applied: every number here is in the unmirrored body
  *     frame (+x is the patient's right), which is the frame the glass test uses too.
  *   - The fetus is left out: it is fitted into the amniotic sac at draw time, so its raw model
@@ -53,16 +53,13 @@
 import * as THREE from 'three';
 import { writeFileSync } from 'node:fs';
 import { ORGAN_DEFS, organPosition } from '../../src/render/anatomy/layout';
-import { buildModel, gravidBody } from '../../src/render/anatomy/models';
+import { buildModel } from '../../src/render/anatomy/models';
 import { organSamples } from '../../src/render/body/organSamples';
 import { outlineModel, type OutlineBody, type OutlineModel } from '../../src/render/body/outlineModel';
 import {
-  DISPLACED_ORGANS,
-  REACH_LOWEST_Y,
-  pregnancyDisplacement,
-  pushFraction,
-  reachBody,
-  type UterusBody,
+  displaceOrganVertices,
+  fieldForBody,
+  type PreparedField,
 } from '../../src/render/anatomy/pregnancyDisplacement';
 import type { OrganDef } from '../../src/data/types';
 
@@ -106,7 +103,7 @@ const WELD_M = 1e-6;
 const RAY_JITTER_U = 1.3e-7;
 const RAY_JITTER_V = 0.7e-7;
 
-type Kind = 'default' | 'bones' | 'muscles';
+type Kind = 'default' | 'bones' | 'muscles' | 'lymph';
 
 /* ------------------------------------------------------------------ building the shells */
 
@@ -130,7 +127,7 @@ interface Shell {
 }
 
 function kindOf(def: OrganDef): Kind {
-  return def.layer === 'bones' ? 'bones' : def.layer === 'muscles' ? 'muscles' : 'default';
+  return def.layer === 'bones' ? 'bones' : def.layer === 'muscles' ? 'muscles' : def.layer === 'lymph' ? 'lymph' : 'default';
 }
 
 /** The same rule as OrganSet.wants plus layerOrganInBody: which organs this body has at all. */
@@ -143,22 +140,12 @@ function organsOf(body: OutlineBody): OrganDef[] {
   });
 }
 
-/** OrganSet.uterusBody, repeated: the ellipsoid the other organs are pushed out of. */
-function uterusBodyOf(body: OutlineBody): UterusBody | null {
-  if (body.weeks < 6 || body.sex !== 'female') return null;
-  const { centre, radii } = gravidBody(body.weeks);
-  const uterus = ORGAN_DEFS.find((d) => d.id === 'uterus');
-  if (!uterus) throw new Error('organs.json has no uterus');
-  const o = organPosition(uterus);
-  return reachBody({ centre: [o.x + centre[0], o.y + centre[1], o.z + centre[2]], radii }, o.y + REACH_LOWEST_Y);
-}
-
 /**
  * Build one shell as the viewer holds it. Returns the local geometry (after pregnancy
  * displacement, before rotation and position, which is what organSamples expects) and the
  * world vertices.
  */
-function buildShell(def: OrganDef, body: OutlineBody, ub: UterusBody | null): Shell {
+function buildShell(def: OrganDef, body: OutlineBody, field: PreparedField | null): Shell {
   const recipe = def.placeholder;
   if (recipe.kind !== 'model') throw new Error(`organ "${def.id}" has a "${recipe.kind}" recipe`);
   const week = def.id === 'uterus' && body.weeks > 0 ? body.weeks : 0;
@@ -166,18 +153,11 @@ function buildShell(def: OrganDef, body: OutlineBody, ub: UterusBody | null): Sh
   const position = g.getAttribute('position') as THREE.BufferAttribute;
   const origin = organPosition(def);
 
-  const dKind = DISPLACED_ORGANS[def.id];
-  if (dKind && ub && pushFraction(body.weeks) > 0) {
-    // OrganSet.displace: base + displacement, evaluated at the world point (local + organ origin).
+  // The SAME function OrganSet.displace calls, so that this tool draws what the renderer draws
+  // (it once held a copy that went stale: no neck sphere, no organ rotations).
+  if (field) {
     const live = position.array as Float32Array;
-    const d: [number, number, number] = [0, 0, 0];
-    for (let i = 0; i < live.length; i += 3) {
-      const x = live[i], y = live[i + 1], z = live[i + 2];
-      pregnancyDisplacement(body.weeks, ub, dKind, x + origin.x, y + origin.y, z + origin.z, d);
-      live[i] = x + d[0];
-      live[i + 1] = y + d[1];
-      live[i + 2] = z + d[2];
-    }
+    displaceOrganVertices(field, def, [origin.x, origin.y, origin.z], Float32Array.from(live), live);
     position.needsUpdate = true;
   }
 
@@ -549,7 +529,7 @@ function main(): void {
   const bodyName = process.env.BODY ?? 'male';
   const body = BODIES[bodyName];
   if (!body) throw new Error(`BODY must be one of ${Object.keys(BODIES).join(', ')}; got "${bodyName}"`);
-  const kinds = new Set((process.env.KINDS ?? 'default,bones,muscles').split(',').map((s) => s.trim()) as Kind[]);
+  const kinds = new Set((process.env.KINDS ?? 'default,bones,muscles,lymph').split(',').map((s) => s.trim()) as Kind[]);
   const only = process.env.ONLY ? new Set(process.env.ONLY.split(',').map((s) => s.trim())) : null;
   const out = process.env.OUT ?? '';
   // OPEN_AS_B=1 lets an open tube (the bowel, the oesophagus) act as B anyway. Its parity is only
@@ -558,10 +538,10 @@ function main(): void {
   // open tubes, so the strict rule can never show that known overlap. Off by default.
   const openAsB = process.env.OPEN_AS_B === '1';
 
-  const ub = uterusBodyOf(body);
+  const field = fieldForBody(body.sex, body.weeks);
   // Every organ is built, whatever KINDS says, because the glass is fitted to the default ones.
   // KINDS then decides which of them are measured, as A or as B.
-  const shells = organsOf(body).map((d) => buildShell(d, body, ub));
+  const shells = organsOf(body).map((d) => buildShell(d, body, field));
   const tBuilt = performance.now();
   const model = glassModel(shells, body);
   const tGlass = performance.now();
@@ -631,7 +611,7 @@ function main(): void {
   /* ---- print ---- */
   const f1 = (x: number): string => x.toFixed(1);
   console.log(`GEOMETRY body=${bodyName} (${body.sex}, ${body.weeks} weeks) kinds=${[...kinds].join(',')} organs=${shells.length}`);
-  console.log(`pregnancy displacement applied: ${ub && pushFraction(body.weeks) > 0 ? `YES (week ${body.weeks}: ${Object.keys(DISPLACED_ORGANS).join(', ')})` : 'no (not a gravid body)'}`);
+  console.log(`pregnancy displacement applied: ${field ? `YES (week ${body.weeks}: every soft organ, as OrganSet draws it)` : 'no (not a gravid body)'}`);
   console.log(`time: build ${((tBuilt - t0) / 1000).toFixed(1)} s, glass ${((tGlass - tBuilt) / 1000).toFixed(1)} s, margins+pairs ${((tDone - tGlass) / 1000).toFixed(1)} s, total ${((tDone - t0) / 1000).toFixed(1)} s`);
 
   const bad = rows.filter((r) => r.nonFinite > 0);
@@ -644,7 +624,7 @@ function main(): void {
   console.log('\n(b) GLASS MARGIN, mm (negative = inside the glass); the worst vertex of each organ');
   const glass = [...rows].sort((p, q) => q.glassMarginMm - p.glassMarginMm);
   for (const r of glass) {
-    const flag = r.kind === 'muscles' && r.glassMarginMm > -1 ? '  <-- muscle within 1 mm of the skin or outside' : r.glassMarginMm > 0 ? '  <-- OUTSIDE the glass' : '';
+    const flag = (r.kind === 'muscles' || r.kind === 'lymph') && r.glassMarginMm > -1 ? '  <-- muscle or lymph structure within 1 mm of the skin or outside' : r.glassMarginMm > 0 ? '  <-- OUTSIDE the glass' : '';
     console.log(`  ${r.id.padEnd(30)} ${r.kind.padEnd(8)} ${f1(r.glassMarginMm).padStart(8)}  at y ${r.glassWorstY.toFixed(3)}${flag}`);
   }
 
@@ -659,7 +639,7 @@ function main(): void {
   for (const p of nested) console.log(`  ${p.a} in ${p.b}  (${(p.fraction * 100).toFixed(1)} %, deepest ${f1(p.depthMm)} mm)`);
 
   if (out) {
-    writeFileSync(out, JSON.stringify({ body: bodyName, ...body, kinds: [...kinds], displacementApplied: !!(ub && pushFraction(body.weeks) > 0), seconds: (tDone - t0) / 1000, organs: rows, pairs }, null, 1));
+    writeFileSync(out, JSON.stringify({ body: bodyName, ...body, kinds: [...kinds], displacementApplied: field !== null, seconds: (tDone - t0) / 1000, organs: rows, pairs }, null, 1));
     console.log(`\nwrote ${out}`);
   }
 }

@@ -859,6 +859,22 @@
       "position": [0, -0.2, 0],
       "layoutOffset": [0, 0, 0],
       "volume_mL": null
+    },
+    {
+      "id": "lymphatics",
+      "displayName": "Lymphatic System",
+      "system": "lymphatic",
+      "group": "axial",
+      "layer": "lymph",
+      "panel": "generic",
+      "selectedColor": "#8A9A4E",
+      "placeholder": {
+        "kind": "model",
+        "model": "lymphatics"
+      },
+      "position": [0, 0, 0],
+      "layoutOffset": [0, 0, 0],
+      "volume_mL": null
     }
   ],
   "giCentrelines": [

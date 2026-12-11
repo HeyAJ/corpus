@@ -94,6 +94,26 @@ export function MuscleGlyph({ on }: { on: boolean }) {
   );
 }
 
+/** A lymph node: a bean with two vessels entering on one side and one leaving the other, drawn as one outline. */
+export function LymphGlyph({ on }: { on: boolean }) {
+  // A dark olive, the lymph tint's own hue, deep enough to read on the pale chip and unlike the blood
+  // drop's red or the vein's blue (a display choice).
+  const c = '#5f6b2f';
+  return (
+    <svg width={S} height={S} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M8 9.2c1.8-1.9 6.2-1.9 8 0 1.6 1.8 1 5.4-1 6.6-1.6 1-4.4 1-6 0-2-1.2-2.6-4.8-1-6.6z"
+        fill={on ? c : 'none'}
+        fillOpacity={on ? 0.25 : 0}
+        stroke={c}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M3 6.5l3.6 3M3 12h3.4M3 17.5l3.6-3M17.4 12H21" fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** A standing figure's outline: the see-through skin the Glass body row switches. */
 export function GlassGlyph({ on }: { on: boolean }) {
   // A cool grey-blue, the glass's own cast, dark enough to read on the pale chip (a display choice).

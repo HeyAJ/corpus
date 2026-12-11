@@ -46,6 +46,7 @@ import shoulderArmMuscles from './shoulder_arm_muscles.json';
 import hipThighMuscles from './hip_thigh_muscles.json';
 import pelvicFloorMuscles from './pelvic_floor_muscles.json';
 import pelvicFloorMusclesFemale from './pelvic_floor_muscles_female.json';
+import lymphatics from './lymphatics.json';
 import lowerLimbBones from './lower_limb_bones.json';
 
 /**
@@ -102,6 +103,7 @@ export const ANATOMY: Record<string, AnatomyFile> = {
   hip_thigh_muscles: hipThighMuscles as unknown as AnatomyFile,
   pelvic_floor_muscles: pelvicFloorMuscles as unknown as AnatomyFile,
   pelvic_floor_muscles_female: pelvicFloorMusclesFemale as unknown as AnatomyFile,
+  lymphatics: lymphatics as unknown as AnatomyFile,
 };
 
 export const ANATOMY_ATLASES: readonly string[] = Object.keys(ANATOMY);

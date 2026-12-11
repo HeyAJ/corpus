@@ -81,7 +81,14 @@ export const DEFAULT_LIMITS: OrbitLimits = {
   // of the frame width, so its cortical layers were unreadable. 0.07 lets the rig get in
   // to a thyroid lobe or an ovary; the user can still dolly out to the whole body.
   minDistance: 0.07,
-  maxDistance: 3.6,
+  // 3.6 m was the farthest a visitor could pull back, and on a narrow phone it was also the
+  // distance the whole-body framing wanted, so the framing sat on the limit with no room to
+  // give: once the head, ears and neck organs were added the body could not be pulled back
+  // far enough to clear the readout card above it. 5 m leaves the portrait framing
+  // (see setHomeFraming) room to fit the body into the stage the HUD and dock leave free. It
+  // is a display limit, not a physical one; landscape and desktop homes sit near 3.2 m and
+  // are unaffected.
+  maxDistance: 5,
 };
 
 /**
@@ -168,6 +175,19 @@ export class OrbitRig {
   private insetRight = 0;
   private insetBottom = 0;
 
+  /**
+   * THE HOME FRAMING'S OWN INPUTS (see setHomeFraming). The body's real vertical extent in
+   * scene metres, and the strips at the top (the HUD readout) and bottom (the dock) of the
+   * canvas that the whole-body view must keep clear. `homeFit` stays false until Viewer has
+   * supplied them, and on any screen that is not a narrow portrait one, so the original
+   * aspect rule below is what every desktop, tablet and landscape phone still gets.
+   */
+  private homeFit = false;
+  private homeYMin = BODY_CENTRE_Y - BODY_FRAMING_RADIUS;
+  private homeYMax = BODY_CENTRE_Y + BODY_FRAMING_RADIUS;
+  private homeInsetTop = 0;
+  private homeInsetBottom = 0;
+
   limits: OrbitLimits = { ...DEFAULT_LIMITS };
 
   /**
@@ -210,7 +230,14 @@ export class OrbitRig {
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    if (this.atHome && this.focusT >= 1) this.distance = this.homeDistance();
+    if (this.atHome && this.focusT >= 1) {
+      this.distance = this.homeDistance();
+      // The aspect decides whether the portrait fit applies, so the aim can change with it.
+      if (this.useHomeFit()) {
+        this.target.y = this.desiredTarget.y = this.homeTarget();
+        this.focusToDistance = this.focusFromDistance = this.distance;
+      }
+    }
   }
 
   /**
@@ -221,7 +248,71 @@ export class OrbitRig {
    * the body about seventy per cent of the height with a margin for both.
    */
   private homeDistance(): number {
+    if (this.useHomeFit()) {
+      // Fit the body's real vertical extent into the free band between the HUD and the dock.
+      // E metres must span B pixels of the H the lens maps onto 2 d tan(halfFov) metres, so
+      // d = E H / (2 tan(halfFov) B). The 3 % margin is a display choice: the projection is
+      // perspective, so the near parts of the body read slightly larger than the plane at the
+      // target and the strict fit would graze the readout.
+      const halfFov = (this.camera.fov * DEG) / 2;
+      const band = Math.max(1, this.viewH - this.homeInsetTop - this.homeInsetBottom);
+      const extent = (this.homeYMax - this.homeYMin) * 1.03;
+      const d = (extent * this.viewH) / (2 * Math.tan(halfFov) * band);
+      return THREE.MathUtils.clamp(d, this.limits.minDistance, this.limits.maxDistance);
+    }
     return this.fitDistance(BODY_FRAMING_RADIUS) / Math.min(1, this.camera.aspect / PORTRAIT_ASPECT);
+  }
+
+  /** The new fit applies on narrow portrait screens only, once Viewer has measured them. */
+  private useHomeFit(): boolean {
+    return this.homeFit && this.viewH > 0 && this.camera.aspect < PORTRAIT_ASPECT;
+  }
+
+  /** Scene y the whole-body view is aimed at. */
+  private homeTarget(): number {
+    if (!this.useHomeFit()) return BODY_CENTRE_Y;
+    // The body's middle must land in the middle of the free band, which sits (top - bottom) / 2
+    // pixels below the middle of the canvas. A pixel is 2 d tan(halfFov) / H metres at the
+    // target, so aiming that far ABOVE the body's middle pushes it down by the same amount.
+    const halfFov = (this.camera.fov * DEG) / 2;
+    const d = this.homeDistance();
+    const metresPerPx = (2 * d * Math.tan(halfFov)) / this.viewH;
+    return (this.homeYMin + this.homeYMax) / 2 + ((this.homeInsetTop - this.homeInsetBottom) / 2) * metresPerPx;
+  }
+
+  /**
+   * Give the whole-body view the measured facts it needs: the real extent of the body in
+   * scene y (every organ drawn, the Bones and Muscles layers included when they are on),
+   * and how many CSS px at the top (the HUD readout card) and bottom (the dock) the body
+   * must stay out of. Before this, home was a fixed 0.49 m half-height that predated the
+   * skull, ears and neck organs, so on a phone the card covered the head. If the view is at
+   * home and untouched it re-fits at once, gently; a visitor's own zoom or pan is never undone.
+   */
+  setHomeFraming(yMin: number, yMax: number, insetTop: number, insetBottom: number): void {
+    if (!(yMax > yMin) || ![yMin, yMax, insetTop, insetBottom].every(Number.isFinite)) return;
+    // Below 3 px or 3 mm nothing is worth a camera move; this also stops the breath's
+    // few-millimetre organ offsets from re-fitting the view every measurement.
+    const small =
+      this.homeFit &&
+      Math.abs(yMin - this.homeYMin) < 0.003 &&
+      Math.abs(yMax - this.homeYMax) < 0.003 &&
+      Math.abs(insetTop - this.homeInsetTop) < 3 &&
+      Math.abs(insetBottom - this.homeInsetBottom) < 3;
+    if (small) return;
+    const first = !this.homeFit;
+    this.homeFit = true;
+    this.homeYMin = yMin;
+    this.homeYMax = yMax;
+    this.homeInsetTop = insetTop;
+    this.homeInsetBottom = insetBottom;
+    this.refitHome(first ? 0 : 400);
+  }
+
+  /** Re-aim the home view after a change of inputs or of screen shape, if it is the view in use. */
+  private refitHome(durationMs: number): void {
+    if (!this.atHome || this.moved || this.focusRadius > 0 || !this.useHomeFit()) return;
+    this.fly(new THREE.Vector3(0, this.homeTarget(), 0), this.homeDistance(), 0, durationMs, false);
+    this.atHome = true;
   }
 
   private fitDistance(boundingRadius: number): number {
@@ -297,7 +388,7 @@ export class OrbitRig {
 
   /** Return to whole-body framing. */
   reset(durationMs = 600, resetAngles = false): void {
-    this.fly(new THREE.Vector3(0, BODY_CENTRE_Y, 0), this.homeDistance(), 0, durationMs, resetAngles);
+    this.fly(new THREE.Vector3(0, this.homeTarget(), 0), this.homeDistance(), 0, durationMs, resetAngles);
     this.atHome = true;
     this.moved = resetAngles ? false : this.anglesOffHome();
   }
@@ -448,6 +539,8 @@ export class OrbitRig {
     this.viewH = height;
     this.insetRight = insetRight;
     this.insetBottom = insetBottom;
+    // The first measurement of the canvas (or a resize) is what lets the portrait fit apply.
+    this.refitHome(0);
     if (insetRight > 0 || insetBottom > 0) {
       // A window of the full image, starting half the covered strip in, puts the target
       // at the centre of the free rectangle.

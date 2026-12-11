@@ -4,7 +4,7 @@ import type { LayerName } from '../shareLink';
 
 /** The glass row's id: it is a row of the control but NOT a share-link `layers` name (it has its own `glass` key). */
 type RowId = LayerName | 'glass';
-import { ActivityGlyph, BloodDrop, BoneGlyph, GlassGlyph, HormoneGlyph, LayersGlyph, MuscleGlyph, NerveGlyph } from './layerGlyphs';
+import { ActivityGlyph, BloodDrop, BoneGlyph, GlassGlyph, HormoneGlyph, LayersGlyph, LymphGlyph, MuscleGlyph, NerveGlyph } from './layerGlyphs';
 import styles from './layers.module.css';
 
 /**
@@ -23,7 +23,7 @@ import styles from './layers.module.css';
  *
  * THE ROWS keep each old switch's accessible name and `aria-pressed` ("Show blood vessels" /
  * "Hide blood vessels", and so on), so a visitor's habits and the tests' locators carry over.
- * Order: Glass body, Bones, Muscles, Vessels, Nerves, Hormones, Activity. Each row is a 44 px-high switch with a
+ * Order: Glass body, Bones, Muscles, Lymph, Vessels, Nerves, Hormones, Activity. Each row is a 44 px-high switch with a
  * one-line plain description.
  *
  * THE GLASS BODY ROW comes first and starts ON (it is the see-through skin that has always been
@@ -73,6 +73,8 @@ export function LayersControl() {
   const toggleBones = useStore((s) => s.toggleBones);
   const muscles = useStore((s) => s.musclesVisible);
   const toggleMuscles = useStore((s) => s.toggleMuscles);
+  const lymph = useStore((s) => s.lymphVisible);
+  const toggleLymph = useStore((s) => s.toggleLymph);
   const vesselsUser = useStore((s) => s.vascularVisible);
   const toggleVessels = useStore((s) => s.toggleVascular);
   // The Viewer forces the vessels on while the heart is open (Viewer.applyVascularVisibility), so
@@ -122,6 +124,16 @@ export function LayersControl() {
       ariaLabel: muscles ? 'Hide muscles' : 'Show muscles',
       title: muscles ? 'Hide muscles' : 'Show muscles',
       glyph: <MuscleGlyph on={muscles} />,
+    },
+    {
+      id: 'lymph',
+      label: 'Lymph',
+      blurb: 'Nodes, trunks and ducts',
+      on: lymph,
+      toggle: toggleLymph,
+      ariaLabel: lymph ? 'Hide lymphatic system' : 'Show lymphatic system',
+      title: lymph ? 'Hide lymphatic system' : 'Show lymphatic system',
+      glyph: <LymphGlyph on={lymph} />,
     },
     {
       id: 'vessels',

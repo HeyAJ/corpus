@@ -16,6 +16,7 @@ import { AirwayCue } from '../organs/AirwayCue';
 import { VascularSystem } from '../vascular/VascularSystem';
 import { NervousSystem } from '../nervous/NervousSystem';
 import { HormoneTraffic, type HormoneLegendEntry } from '../endocrine/HormoneTraffic';
+import { LymphFlow } from '../lymph/LymphFlow';
 import { BODY_MIRROR_X } from '../anatomy/layout';
 import { OrganDetail } from '../anatomy/detail/OrganDetail';
 import { FOCUS_OVERLAY_DIM } from '../anatomy/detail/reveal';
@@ -63,6 +64,20 @@ const FLIGHT_MS = 600;
  */
 const FOCUS_DIM_RADIUS_FACTOR = 1.15;
 
+/**
+ * Scene-height travel of the diaphragm, and of the organs carried with it, at an inflation of
+ * 1.0 (a DISPLAY amplitude, chosen to be visible beside the lungs' 5.5 % swell; not a measured
+ * excursion).
+ */
+const DIAPHRAGM_DISPLAY_TRAVEL_M = 0.016;
+
+/**
+ * The organs that share the diaphragm's breathing offset: the dome itself and the solid and
+ * hollow upper-abdominal organs drawn against its underside. See the long comment in
+ * applySnapshotToScene for why these and not the kidneys.
+ */
+const BREATH_CARRIED_ORGANS = ['diaphragm', 'liver', 'gallbladder', 'stomach', 'spleen'] as const;
+
 export interface ViewerCallbacks {
   onHover?: (id: OrganId | null) => void;
   onSelect?: (id: OrganId | null) => void;
@@ -109,6 +124,8 @@ export class Viewer {
   private vascular: VascularSystem;
   private nerves: NervousSystem;
   private hormones: HormoneTraffic;
+  /** Lymph droplets along the ducts and trunks while the Lymph layer is on (lymph/LymphFlow.ts). */
+  private lymph: LymphFlow;
   /**
    * The faint glass figure drawn around the organs (src/render/body). Drawn before every
    * organ bucket, never pickable, faded to a third while an organ is open.
@@ -230,13 +247,14 @@ export class Viewer {
   }
 
   /**
-   * Switch a LAYER of optional organs (`'bones'`, `'muscles'`) on or off. The first time a layer is on its
+   * Switch a LAYER of optional organs (`'bones'`, `'muscles'`, `'lymph'`) on or off. The first time a layer is on its
    * organs are built in the geometry worker; afterwards they are only shown and hidden. Never
    * touches the selection: an open organ of the layer stays open, because selection is its own
    * reason to be drawn (see organs/layers.ts).
    */
   setLayerVisible(layer: LayerId, on: boolean): void {
     this.organs.setLayer(layer, on);
+    if (layer === 'lymph') this.lymph.setVisible(on);
     // A layer organ the pointer was over is no longer there to be hovered.
     if (this.hovered && !this.organs.organs.get(this.hovered)?.drawn) this.setHover(null);
   }
@@ -330,6 +348,8 @@ export class Viewer {
     this.body.add(this.nerves.root);
     this.hormones = new HormoneTraffic();
     this.body.add(this.hormones.root);
+    this.lymph = new LymphFlow();
+    this.body.add(this.lymph.root);
 
     // The interiors share the organ set's geometry worker, so one worker serves both.
     this.detail = new OrganDetail(this.organs.geometryFactory);
@@ -866,6 +886,7 @@ export class Viewer {
     this.vascular.pushSnapshot(s);
     this.nerves.pushSnapshot(s);
     this.hormones.pushSnapshot(s);
+    this.lymph.pushSnapshot(s);
     // Which organs this body has: the reproductive set follows its sex, the fetus and
     // the size of the uterus follow the pregnancy.
     this.organs.setBody({
@@ -993,6 +1014,7 @@ export class Viewer {
     );
     this.nerves.update(dtMs / 1000);
     this.hormones.update(dtMs / 1000);
+    this.lymph.update(dtMs / 1000, this.reducedMotion);
     this.outline.update(dtMs / 1000, now, this.reducedMotion);
     this.airway.update(dtMs / 1000, this.snapshots.current);
     this.measureViewport(now);
@@ -1036,7 +1058,7 @@ export class Viewer {
       this.organs.setScale('heart', 1);
       this.organs.setScale('lung_l', 1);
       this.organs.setScale('lung_r', 1);
-      this.organs.setOffset('diaphragm', 0, 0, 0); // frozen with the lungs
+      for (const id of BREATH_CARRIED_ORGANS) this.organs.setOffset(id, 0, 0, 0); // frozen with the lungs
     } else {
       // HEART. Scale follows chamber volume, so systolic contraction is fast and
       // diastolic filling is slow — which is what makes it look alive. A symmetric
@@ -1061,13 +1083,23 @@ export class Viewer {
       // is a DISPLAY amplitude (0.016 m of scene height, chosen to be visible beside the
       // 5.5 % lung swell), not a measured excursion. Going through setOffset means the
       // interior parts follow the shell (OrganDetail copies the shell's position).
-      const DIAPHRAGM_DISPLAY_TRAVEL_M = 0.016;
-      this.organs.setOffset(
-        'diaphragm',
-        0,
-        -DIAPHRAGM_DISPLAY_TRAVEL_M * Math.max(0, Math.min(1.4, inflation)),
-        0,
-      );
+      //
+      // THE ORGANS UNDER THE DOME RIDE WITH IT. The dome used to descend 16 mm alone, so at full
+      // inspiration it dipped up to 16 mm into the fixed liver, stomach and spleen drawn
+      // against its underside, which no abdomen does: the upper abdominal organs are pushed
+      // down by the descending dome and move with respiration (GRAYS42, the abdominal viscera
+      // under the diaphragm). The same offset is therefore applied, rigidly and to the same
+      // millimetre, to the liver, gallbladder, stomach and spleen, so whatever contact they
+      // had at rest holds through the whole breath. Rigid is a display simplification (real
+      // organs also deform), and the common amplitude is a display choice, not an excursion
+      // of any one organ. The kidneys are NOT carried: no exact cited excursion ratio for
+      // them is in this project, and inventing one is against the rules, so they stay still.
+      // Their interior parts follow because OrganDetail copies the shell's live position.
+      // The vessel overlay is a separate mesh that cannot follow, so while breathing a
+      // vessel entering or leaving one of these organs is displaced from it by up to the
+      // full travel (16 mm at inflation 1.0, 22 mm at the 1.4 clamp).
+      const travel = -DIAPHRAGM_DISPLAY_TRAVEL_M * Math.max(0, Math.min(1.4, inflation));
+      for (const id of BREATH_CARRIED_ORGANS) this.organs.setOffset(id, 0, travel, 0);
     }
 
     // STOMACH and BLADDER fluid levels.
@@ -1155,6 +1187,7 @@ export class Viewer {
     }
   }
 
+  private readonly homeCorner = new THREE.Vector3();
   private lastViewportMeasure = -1e9;
 
   /**
@@ -1194,6 +1227,65 @@ export class Viewer {
       });
     }
     this.rig.setViewport(w, h, Math.round(right), Math.round(bottom));
+    this.measureHomeFraming(canvas, w, h);
+  }
+
+  /**
+   * THE WHOLE-BODY FRAMING, FITTED TO WHAT IS ACTUALLY THERE. The home view used to assume a
+   * fixed 0.49 m half-height, written before the skull, ears and neck organs existed, so on a
+   * portrait phone the HUD's readout card (a 224 x 216 px block at the top left, its text
+   * reaching x = 234 of 390) covered the head: the head spanned x 148 to 242 and y 128 to 239.
+   * The camera is now told (a) the body's real vertical extent, taken from every organ drawn,
+   * so the Bones and Muscles layers count the moment they are on, and (b) the strip of the
+   * canvas the HUD covers at the top and the strip the dock covers at the bottom, both
+   * MEASURED from the page (the HUD's children and the `--corpus-bar-actual` the dock itself
+   * publishes) rather than written down as pixels. The rig fits the body into what is left.
+   *
+   * The HUD only counts when it reaches past the left third of the canvas, where the head is:
+   * a wide screen keeps its readout in a corner clear of the body and its framing is untouched
+   * (the rig also applies the fit on narrow portrait screens only). A folded HUD (a sheet or
+   * the menu is open) is skipped, so opening a panel does not make the body jump to a larger
+   * size; the last full-size reading stands until the HUD unfolds.
+   */
+  private measureHomeFraming(canvas: HTMLCanvasElement, w: number, h: number): void {
+    const root = canvas.closest('[data-sheet]') ?? document;
+    const hud = root.querySelector('[data-hud]');
+    if (hud && hud.getAttribute('data-folded') === 'true') return;
+    const c = canvas.getBoundingClientRect();
+    let hudBottom = 0;
+    if (hud) {
+      let hudRight = 0;
+      for (const child of Array.from(hud.children)) {
+        const r = child.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        hudRight = Math.max(hudRight, r.right - c.left);
+        hudBottom = Math.max(hudBottom, r.bottom - c.top);
+      }
+      if (hudRight < w / 3) hudBottom = 0;
+    }
+    // A display margin of 8 px keeps the crown off the card's last pixel row.
+    const insetTop = hudBottom > 0 ? Math.min(0.5 * h, hudBottom + 8) : 0;
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--corpus-bar-actual'));
+    const insetBottom = Number.isFinite(bar) ? Math.min(0.3 * h, bar) : 0;
+
+    // The body's real extent in scene y, from the same geometry the organs are drawn with.
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    const corner = this.homeCorner;
+    for (const handle of this.organs.organs.values()) {
+      if (!handle.built || !handle.drawn) continue;
+      if (!handle.geometry.boundingBox) handle.geometry.computeBoundingBox();
+      const b = handle.geometry.boundingBox;
+      if (!b) continue;
+      handle.absorption.updateWorldMatrix(true, false);
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+        corner.applyMatrix4(handle.absorption.matrixWorld);
+        yMin = Math.min(yMin, corner.y);
+        yMax = Math.max(yMax, corner.y);
+      }
+    }
+    if (yMax > yMin) this.rig.setHomeFraming(yMin, yMax, insetTop, insetBottom);
   }
 
   resize(): void {
@@ -1239,6 +1331,7 @@ export class Viewer {
     this.vascular.dispose();
     this.nerves.dispose();
     this.hormones.dispose();
+    this.lymph.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }

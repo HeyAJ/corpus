@@ -52,6 +52,7 @@ import { shoulderArmMuscles } from './shells/shoulder_arm_muscles';
 import { hipThighMuscles } from './shells/hip_thigh_muscles';
 import { pelvicFloorMuscles } from './shells/pelvic_floor_muscles';
 import { pelvicFloorMusclesFemale } from './shells/pelvic_floor_muscles_female';
+import { lymphatics } from './shells/lymphatics';
 import { lowerLimbBones } from './shells/lower_limb_bones';
 
 /**
@@ -1759,6 +1760,8 @@ const BUILDERS: Record<string, (params: ModelParams) => THREE.BufferGeometry> = 
   hip_thigh_muscles: hipThighMuscles,
   pelvic_floor_muscles: pelvicFloorMuscles,
   pelvic_floor_muscles_female: pelvicFloorMusclesFemale,
+  // The lymph layer: one file, shells/lymphatics.ts.
+  lymphatics,
 };
 
 export function modelNames(): string[] {

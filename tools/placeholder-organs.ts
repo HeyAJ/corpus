@@ -70,6 +70,9 @@ const BUDGET: Record<string, number> = {
   // is 4,800 of the 9,588 triangles measured. A LOAD AND PERFORMANCE CHOICE (a little above what is drawn), not an anatomical number. The
   // male twin is a quarter of this and keeps the default.
   pelvic_floor_muscles_female: 10000,
+  // The lymphatic system is a LAYER organ (LAYER_BUDGET below): about 190 beans of 100 triangles each plus the trunks, ducts and collecting vessels. Measured 19,584, so a little above it.
+  // A LOAD AND PERFORMANCE CHOICE, not an anatomical number; the node count is schematic.
+  lymphatics: 24000,
 };
 const DEFAULT_BUDGET = 8000;
 const TOTAL_BUDGET = 240000;
@@ -93,6 +96,8 @@ const LAYER_BUDGET: Record<string, number> = {
   // Bones and Muscles both on the two layers add up, so revise this by measuring on a phone with
   // both layers on, not by looking up muscle.
   muscles: 64000,
+  // Lymph: the one organ's figure (24,000), measured 19,584. With Bones, Muscles and Lymph all on the three add up, so revise this by measuring on a phone with the layers on.
+  lymph: 24000,
 };
 
 interface Row {

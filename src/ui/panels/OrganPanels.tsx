@@ -557,6 +557,19 @@ function telemetryFor(id: string, s: SimSnapshot): Telemetry | null {
         words: s.mind.seizing ? ['Seizing'] : undefined,
         caption: 'Tone: -1 flaccid, 0 normal, +1 rigid, for the whole body. Motor outflow is above rest and includes effort, shivering and a seizure. Muscle force, fatigue and the metabolism of each muscle are not simulated, so no reading is shown for them.',
       };
+    case 'lymphatics':
+      // Lymph flow, node size and lymphocyte traffic are not simulated: the engine has no lymph state.
+      // The only live inputs are the two the drawing follows, so those are the readings: the immune
+      // activation the nodes glow with (and the white cell count it comes with) and the exertion that
+      // quickens the ducts (skeletal muscle compressing the vessels, GH14).
+      return {
+        chips: [
+          { label: 'Immune', value: pct(s.infection.immuneActivation), digits: 0, unit: '%' },
+          { label: 'WBC', value: s.infection.wbc_10e9_per_L, digits: 1, unit: 'x10^9/L' },
+          { label: 'Exertion', value: pct(s.behaviour.exertion), digits: 0, unit: '%' },
+        ],
+        caption: 'Lymph flow, node size and the movement of lymphocytes are not simulated. The nodes glow with the engine\'s immune activation, and the droplets in the ducts move faster with exertion (a display rate, not a flow).',
+      };
     case 'spinal_cord':
       return {
         chips: [

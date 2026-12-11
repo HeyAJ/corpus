@@ -4,6 +4,8 @@ import {
   BONE_TINT,
   LAYER_IDS,
   LAYER_LOOK,
+  LYMPH_DENSITY,
+  LYMPH_TINT,
   MUSCLE_DENSITY,
   MUSCLE_TINT,
   layerBuildNeeded,
@@ -93,6 +95,34 @@ describe('muscle look', () => {
     const b = MUSCLE_TINT & 255;
     expect(r).toBeGreaterThan(g);
     expect(r).toBeGreaterThan(b);
+  });
+});
+
+describe('lymph look', () => {
+  it('is a layer of its own, gated exactly like the bones and the muscles', () => {
+    expect(LAYER_IDS).toEqual(['bones', 'muscles', 'lymph']);
+    expect(noLayers().lymph).toBe(false);
+    const on = { ...noLayers(), lymph: true };
+    expect(layerOrganVisible('lymph', noLayers(), false)).toBe(false);
+    expect(layerOrganVisible('lymph', noLayers(), true)).toBe(true);
+    expect(layerOrganVisible('lymph', on, false)).toBe(true);
+    // Switching lymph on must not draw the skeleton or the muscles.
+    expect(layerOrganVisible('bones', on, false)).toBe(false);
+    expect(layerOrganVisible('muscles', on, false)).toBe(false);
+    expect(layerBuildNeeded('lymph', on, false, false, false)).toBe(true);
+    expect(layerBuildNeeded('lymph', on, false, true, false)).toBe(false);
+  });
+
+  it('is neither the red of an artery nor the blue of a vein, and no denser than the muscles', () => {
+    expect(LAYER_LOOK.lymph.tint).toBe(LYMPH_TINT);
+    expect(LYMPH_DENSITY).toBeGreaterThan(0);
+    expect(LYMPH_DENSITY).toBeLessThanOrEqual(BONE_DENSITY);
+    const r = (LYMPH_TINT >> 16) & 255;
+    const g = (LYMPH_TINT >> 8) & 255;
+    const b = LYMPH_TINT & 255;
+    // Green is the largest channel: not red-dominant (arterial) and not blue-dominant (venous).
+    expect(g).toBeGreaterThanOrEqual(r);
+    expect(g).toBeGreaterThan(b);
   });
 });
 

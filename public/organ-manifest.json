@@ -15,6 +15,17 @@
       ]
     },
     {
+      "id": "lymphatics",
+      "triangles": 19584,
+      "budget": 24000,
+      "boundingRadius_m": 0.30194,
+      "worldCentre_m": [
+        0,
+        0.0858,
+        -0.0075
+      ]
+    },
+    {
       "id": "lower_limb_bones",
       "triangles": 15032,
       "budget": 16000,

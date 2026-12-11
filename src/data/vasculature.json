@@ -422,10 +422,10 @@
       "label": "Left gastric artery",
       "side": "arterial",
       "radius_m": [0.0015, 0.0010],
-      "points": [[-0.040, 0.066, -0.010], [-0.048, 0.070, -0.006], [-0.052, 0.062, -0.004]],
+      "points": [[-0.040, 0.066, -0.010], [-0.021, 0.071, -0.0096], [-0.0015, 0.0756, -0.0092]],
       "source": "ENGINEERING",
       "confidence": "assumed",
-      "note": "The smallest branch of the coeliac trunk, running to the lesser curve of the stomach. Added so the coeliac trifurcation reads as three vessels; geometry an engineering default, radius from Gray's."
+      "note": "The smallest branch of the coeliac trunk, running to the lesser curve of the stomach (Gray's: it ascends to the cardia and then runs along the lesser curvature). Added so the coeliac trifurcation reads as three vessels; geometry an engineering default, radius from Gray's. The end point lies on the OUTER surface of the stomach's medial wall (0.5 mm outside the shell, measured against the stomach as drawn). Its first end was at (-0.052, 0.062, -0.004) and had been left 20 mm inside the stomach wall when the stomach moved forward; an end point on this artery must be re-measured against the stomach whenever the stomach moves."
     },
     {
       "id": "ima",

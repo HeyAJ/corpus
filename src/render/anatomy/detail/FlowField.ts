@@ -299,6 +299,24 @@ export class FlowField {
   private readonly specSize: Float32Array;
 
   /**
+   * RE-LAY THE PATHS. Tabulates every stream's curve again from `specs`, which must be the same
+   * streams in the same order as the constructor got (same ids, counts, speeds and colours; only
+   * the control points differ). The particles keep their phases, offsets and progress, so a stream
+   * does not restart; it simply runs along the new curve. This exists for the pregnancy field: an
+   * opened organ in a pregnant body has its parts moved aside with its shell, and a stream left on
+   * the undisplaced path would flow through the displaced walls, so the paths are carried by the
+   * same field and laid again whenever the week changes. It allocates (as the constructor does),
+   * which is acceptable at the rate of a week change.
+   */
+  retarget(specs: readonly FlowSpec[]): void {
+    if (specs.length !== this.tracks.length) return;
+    specs.forEach((spec, si) => {
+      const track = this.tracks[si];
+      track.length = Math.max(1e-9, this.tabulate(spec, track.base));
+    });
+  }
+
+  /**
    * Tabulate one stream: SAMPLES+1 equal-arc-length points with parallel-transported
    * frames. Returns the curve's length in metres. Runs once, so it may allocate.
    */
