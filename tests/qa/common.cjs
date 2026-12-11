@@ -281,7 +281,7 @@ async function resetUi(page) {
       s.setPadStep('idle');
       st.setState({
         vascularVisible: false, nervesVisible: false, hormonesVisible: false, activityVisible: false,
-        bonesVisible: false, musclesVisible: false, glassVisible: true,
+        bonesVisible: false, musclesVisible: false, lymphVisible: false, glassVisible: true,
       });
     },
   );
@@ -347,8 +347,12 @@ async function applyToken(page, token, ctx) {
       // a visitor turn the layer on first; do the same so the neighbours are drawn too.
       await page.evaluate((layer) => {
         const s = window.__corpus.store.getState();
-        const flag = layer === 'bones' ? 'bonesVisible' : 'musclesVisible';
-        if (!s[flag]) (layer === 'bones' ? s.toggleBones : s.toggleMuscles)();
+        // The flag and the toggle come from a table because the third layer (lymph) was once sent to
+        // the muscles' toggle by a two-way conditional, so `organ_lymphatics` switched on the wrong
+        // layer and then photographed a body with no lymph in it.
+        const LAYER = { bones: ['bonesVisible', 'toggleBones'], muscles: ['musclesVisible', 'toggleMuscles'], lymph: ['lymphVisible', 'toggleLymph'] };
+        const [flag, toggle] = LAYER[layer];
+        if (!s[flag]) s[toggle]();
       }, def.layer);
     }
     await page.evaluate((o) => window.__corpus.store.getState().setSelected(o), id);
@@ -442,9 +446,12 @@ async function applyToken(page, token, ctx) {
     // first need, so each waits for its geometry before the next token (and the shot) goes on.
     case 'bones':
     case 'muscles':
+    case 'lymph':
       await page.evaluate((layer) => {
         const s = window.__corpus.store.getState();
-        if (layer === 'bones' ? !s.bonesVisible : !s.musclesVisible) (layer === 'bones' ? s.toggleBones : s.toggleMuscles)();
+        const LAYER = { bones: ['bonesVisible', 'toggleBones'], muscles: ['musclesVisible', 'toggleMuscles'], lymph: ['lymphVisible', 'toggleLymph'] };
+        const [flag, toggle] = LAYER[layer];
+        if (!s[flag]) s[toggle]();
       }, token);
       await page.waitForTimeout(3500);
       return;

@@ -62,14 +62,14 @@ simulation is NOT reset, so a hurt or changed body stays so; use `reset` to rest
 | `drugpage` | Morphine's page, reached by typing in the sheet's search field and tapping the row |
 | `tool_body`, `tool_procedure`, `tool_defib` | the body card, the resuscitation card, and that card with the pads placed and the shock charged. `ToolMode 'defib'` is declared but nothing sets it; the defibrillator is the pad flow in the procedure card |
 | `panel_<status\|physiology\|lab\|endocrine\|impact\|environment\|infection\|receptor\|blood\|reproduction\|anatomy>` | opens that panel (only if closed) |
-| `organ_<id>` | selects the organ and waits for `viewer.interiorReady`; a layer organ's layer is switched on first |
+| `organ_<id>` | selects the organ and waits for `viewer.interiorReady`; a layer organ's layer (bones, muscles or lymph, looked up in a table in `common.cjs`) is switched on first. `organ_lymphatics` used to switch on the muscles instead, and photographed a body with no lymph in it |
 | `part_<partId>` or `part_<organ>.<part>` | the organ (found from the atlas files if not already open), the part selected and the camera flown to it |
 | `overlays` | vessels, nerves and hormones on |
 | `fright` | `FRIGHTEN` 0.9, then 4 s |
 | `alarm` | `HAEMORRHAGE` 2000 mL at 30× until three conditions fire, then 1× |
 | `arrest` | `FORCE_RHYTHM` vfib |
 | `female`, `female28`, `f40` | `SET_BODY`, and `SET_PREGNANCY` at 28 or 40 weeks (`f40` waits for the snapshot to reach 39.5 weeks) |
-| `bones`, `muscles` | switches that layer on and waits 3.5 s for its lazily built geometry |
+| `bones`, `muscles`, `lymph` | switches that layer on and waits 3.5 s for its lazily built geometry. `lymph` is the Lymph layer (`lymphVisible`); the reset before every state switches it off again, so name it in the state (`lymph+vessels`) |
 | `vessels` | the blood-vessel overlay only (`overlays` is vessels, nerves and hormones) |
 | `glassoff` | the glass body switched off |
 | `reset` | `RESET` the engine |

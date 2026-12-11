@@ -17,10 +17,14 @@ import { buildCentrelines, type Centreline } from '../../vascular/centrelines';
  * FRAME. The same as the vessels and the oesophagus: the unexploded body frame (+x the patient's right, +y up, +z forward, metres), which every
  * point here is authored in and then carried through `warpPoint` (the exploded stack's continuous offset), so a structure that lies on the
  * vertebral column or beside a vessel in the body frame still does after the stack is opened. The organ is in the `axial` group with position [0, 0, 0],
- * exactly like the oesophagus and the vertebral column. ONE CONSEQUENCE TO KNOW: the blood-vessel overlay is drawn WITHOUT the warp (see
- * nervous/NervousSystem.ts), so below the diaphragm a node group drawn beside a vessel in this file stands up to 25 mm below that vessel's drawn
- * overlay while the overlay is on. Nothing is wrong with the node: it is beside the organs and the spine it is placed against. Above y 0.135 the warp is
- * zero, so the neck and chest groups coincide with the overlay.
+ * exactly like the oesophagus and the vertebral column. TWO FRAMES, AND WHICH STRUCTURE USES WHICH. The blood-vessel overlay is drawn in the SCENE frame, without the warp (see
+ * nervous/NervousSystem.ts), but this organ warps every point it is given, so a node authored by sampling a vessel centreline used to stand `warpOffsetY` (25 mm in the abdomen, 45 mm
+ * in the pelvis) below that vessel while the overlay was on. That was a fault, found when the layers were first shown together. The rule now: a structure that FOLLOWS A VESSEL is
+ * authored at the inverse image of the drawn vessel's place (`unwarpPoint`, used by `strand` and by `fem`), so it appears beside the vessel on screen; a structure that follows the
+ * VERTEBRAL COLUMN or an ORGAN (the cisterna chyli and the thoracic duct on the column front, the tracheobronchial and paratracheal nodes at the airway, the mesenteric nodes among
+ * the loops of bowel, the axillary groups in the fossa the skeleton leaves) stays in the body frame and takes the warp, because the column and the organs are themselves warped. Above y 0.135
+ * the warp is zero, so the neck and chest groups are in both frames at once. Why the vessel groups were moved and not the warp taken out of the organ: the column, the oesophagus and the
+ * organs this organ lies against are all warped, and an organ whose parts disagree about the frame would pull the cisterna off the bodies it lies on.
  *
  * WHERE EACH THING LIES (Gray's, GRAYS42; all the sizes and counts below are schematic).
  *  - The NODE GROUPS are placed along THIS model's own vessel centrelines (src/data/vasculature.json through `buildCentrelines`), as nodes lie along
@@ -135,13 +139,18 @@ export function columnFront(y: number): number {
 
 /* ----------------------------------------------------------------------------- building blocks */
 
-/** Display radius of a node's smallest axis and the elongation of its long axis along the vessel. DRAWING CHOICES: a node is drawn as a bean a few millimetres long. */
-const NODE_R = 0.0028;
+/**
+ * Display radius of a node's smallest axis and the elongation of its long axis along the vessel. DRAWING CHOICES: a node is drawn as a bean a few millimetres long. These radii were
+ * 0.0028, 0.0011, 0.0013 and 0.0007 when the layer was built, and read as thin pale threads and specks at the full-body view; they were raised for legibility (with the layer's tint and
+ * density in organs/layers.ts). 0.0042 and 0.0020 were tried first and pushed the axillary and paratracheal beans into the shoulder muscles and the trachea by up to 1.6 mm, which the
+ * overlap probe (tests/qa/geometry.ts) caught, so these are the largest round values at which the probe lists no structure of this organ deeper than 0.3 mm in any closed organ, bone or muscle, in all five bodies.
+ */
+const NODE_R = 0.0036;
 const NODE_LONG = 1.6;
 /** Display radii of the trunks, the ducts and the collecting vessels. DRAWING CHOICES. */
-export const TRUNK_R = 0.0011;
-export const DUCT_R = 0.0013;
-export const COLLECTOR_R = 0.0007;
+export const TRUNK_R = 0.0014;
+export const DUCT_R = 0.0017;
+export const COLLECTOR_R = 0.0010;
 /** Display radius of the cisterna chyli's sac and its half length. DRAWING CHOICES. */
 export const CISTERNA_R = 0.0030;
 const CISTERNA_HALF = 0.0095;
@@ -257,7 +266,7 @@ export function nodeGroups(): Record<string, NodeSpec[]> {
   g.apical_axillary_nodes = both((s) => [nodeAt(lat(s, 0.14, 0.25, 0.0), [0, 1, 0]), nodeAt(lat(s, 0.14, 0.248, 0.007), [0, 1, 0], 0.9), nodeAt(lat(s, 0.14, 0.252, -0.004), [0, 1, 0], 0.9)]);
   g.central_axillary_nodes = both((s) => [nodeAt(lat(s, 0.145, 0.23, 0.0), [0, 1, 0]), nodeAt(lat(s, 0.14, 0.24, 0.0), [0, 1, 0], 0.9), nodeAt(lat(s, 0.145, 0.22, 0.0), [0, 1, 0], 0.9)]);
   g.pectoral_axillary_nodes = both((s) => [nodeAt(lat(s, 0.145, 0.24, 0.03), [0, 1, 0]), nodeAt(lat(s, 0.145, 0.23, 0.02), [0, 1, 0], 0.9), nodeAt(lat(s, 0.14, 0.22, 0.02), [0, 1, 0], 0.9)]);
-  g.subscapular_axillary_nodes = both((s) => [nodeAt(lat(s, 0.145, 0.24, -0.03), [0, 1, 0]), nodeAt(lat(s, 0.145, 0.23, -0.03), [0, 1, 0], 0.9), nodeAt(lat(s, 0.14, 0.22, -0.03), [0, 1, 0], 0.9)]);
+  g.subscapular_axillary_nodes = both((s) => [nodeAt(lat(s, 0.145, 0.24, -0.03), [0, 1, 0]), nodeAt(lat(s, 0.145, 0.23, -0.03), [0, 1, 0], 0.9), nodeAt(lat(s, 0.136, 0.22, -0.027), [0, 1, 0], 0.9)]);
   g.lateral_axillary_nodes = both((s) => [nodeAt(lat(s, 0.15, 0.21, 0.0), [0, 1, 0]), nodeAt(lat(s, 0.15, 0.2, 0.0), [0, 1, 0], 0.9), nodeAt(lat(s, 0.15, 0.19, 0.01), [0, 1, 0], 0.9)]);
 
   /* --- the mediastinum. Paratracheal nodes lie at the sides of the trachea, tracheobronchial nodes at its bifurcation and along the main bronchi (the carinal group below it),
@@ -267,39 +276,44 @@ export function nodeGroups(): Record<string, NodeSpec[]> {
   // The subcarinal node and the two bronchopulmonary-side nodes sit in the pockets the probe found free between the bronchi, the oesophagus and the left atrium (the model's carina is at y 0.254).
   g.tracheobronchial_nodes = [nodeAt([0.0, 0.234, -0.02], [1, 0, 0], 1.1), nodeAt([0.0085, 0.229, -0.0195], [0, 1, 0]), nodeAt([-0.0155, 0.23, -0.022], [0, 1, 0])];
   g.anterior_mediastinal_nodes = both((s) => [nodeAt(lat(s, 0.012, 0.262, 0.02), [0, 1, 0]), nodeAt(lat(s, 0.02, 0.255, 0.024), [0, 1, 0], 0.9)]);
-  g.posterior_mediastinal_nodes = strand('aorta_thoracic', [0.3, 0.55, 0.8], [0.009, 0, -0.006]);
+  g.posterior_mediastinal_nodes = strand('aorta_thoracic', [0.5, 0.7, 0.9], [0.007, 0, -0.008]);
 
   /* --- the abdomen. The lateral aortic (para-aortic, lumbar) nodes lie on each side of the aorta on the psoas and the bodies of the lumbar vertebrae; the preaortic nodes cluster
      round the origins of the three unpaired arteries: coeliac, superior mesenteric and inferior mesenteric. --- */
-  // Both strings are tied to the FRONT OF THE COLUMN, not to the aorta's line, because that line is inside the lumbar bodies (see the file comment). The left one sits in the gutter
-  // lateral to the bodies, where the pancreas does not reach (probed); the right one is on the front of the bodies between the aorta's line and the vena cava.
-  g.left_lateral_aortic_nodes = strand('aorta_abdominal', [0.2, 0.4, 0.6, 0.8], [-0.011, 0, 0.0], 0.9);
-  g.right_lateral_aortic_nodes = strand('aorta_abdominal', [0.25, 0.5, 0.75], [0.011, 0, 0.0], 0.9);
-  // The model's pancreas hangs down the whole front of the lumbar column and the crura of the diaphragm cover the rest, so there is no room in front of the aorta for the preaortic (coeliac and
-  // mesenteric root) nodes where Gray's puts them (probed: every cell between y 0.035 and 0.075 is occupied). The two root nodes are drawn at the RIGHT of the column, in the gutter the probe
-  // found free from the crus down to the pelvis (x 0.03 to 0.035, z -0.035 to -0.04), and the intestinal trunk leaves from them. The coeliac nodes are not drawn: stated in the atlas.
+  // Both strings follow the abdominal aorta AS DRAWN (the overlay's centreline, through `strand`), at the sides of it, because Gray's puts the lateral aortic nodes beside the aorta. They
+  // used to be tied to the front of the column and then warped, which left them 25 mm below the drawn aorta. The aorta's own line is inside the lumbar bodies (see the file comment), so
+  // the offsets are the probed free cells: the left string 17 mm to the left and 5 mm back, in the gutter lateral to the bodies where the pancreas does not reach; the right string 26 mm to
+  // the right and 7 mm forward, between the aorta's line and the vena cava, below the liver. Both offsets and the heights along the aorta are DRAWING CHOICES.
+  g.left_lateral_aortic_nodes = strand('aorta_abdominal', [0.2, 0.4, 0.6, 0.8], [-0.017, 0, -0.005], 0.9);
+  g.right_lateral_aortic_nodes = strand('aorta_abdominal', [0.62, 0.74, 0.86], [0.026, 0, 0.007], 0.9);
+  // The model's pancreas hangs down the whole front of the lumbar column and the crura of the diaphragm cover the rest, so there is no room directly in front of the aorta for the preaortic
+  // (coeliac and mesenteric root) nodes where Gray's puts them. The two root nodes are drawn along the superior mesenteric artery AS DRAWN, 4 mm to the right and 6 mm forward of it
+  // (a probed free cell, 13 to 15 mm from the liver and the stomach), and the intestinal trunk leaves from them. The coeliac nodes are not drawn: stated in the atlas.
   g.superior_mesenteric_nodes = [
-    nodeAt([0.0325, -0.005, -0.0375], [0, 1, 0], 0.9),
-    nodeAt([0.0325, -0.02, -0.0375], [0, 1, 0], 0.9),
-    // The nodes of the mesentery among the loops of small bowel, in the pockets the probe found free between them (scene y -0.055 to -0.09; body y is 0.025 higher).
+    ...strand('sma', [0.6, 0.8], [0.004, 0, 0.006], 0.9),
+    // The nodes of the mesentery among the loops of small bowel, in the pockets the probe found free between them (scene y -0.055 to -0.09; body y is 0.025 higher). They lie in the
+    // mesentery, which is hung from the bowel and warped with it, so they stay in the body frame and are not strung on a vessel.
     nodeAt([-0.02, -0.03, 0.01], [0, 1, 0], 0.8),
     nodeAt([0.0, -0.045, 0.01], [0, 1, 0], 0.8),
     nodeAt([0.01, -0.065, 0.01], [0, 1, 0], 0.8),
     nodeAt([-0.02, -0.025, 0.02], [0, 1, 0], 0.8),
   ];
-  g.inferior_mesenteric_nodes = strand('ima', [0.25, 0.5, 0.75], [0.004, 0, 0.003], 0.85);
+  g.inferior_mesenteric_nodes = strand('ima', [0.6, 0.72, 0.84], [0.004, 0, 0.01], 0.85);
 
   /* --- the pelvis. Common iliac nodes lie along the first part of the iliac artery, external iliac nodes along the rest of it (the model's iliac line carries the common and the external
      artery as one), internal iliac nodes deep to the division, next to the sacrum. --- */
-  // Drawn in the same gutter beside the lumbar column and the sacrum (x 0.033, z -0.039), the one free route from the lumbar region to the pelvis: the model's small bowel fills the rest of the pelvic brim.
-  g.common_iliac_nodes = both((s) => [-0.03, -0.043, -0.056].map((y) => nodeAt(lat(s, 0.037, y, -0.039), [0, 1, 0])));
+  // The common iliac nodes are strung on the first half of the DRAWN iliac line, 4 mm lateral and 8 mm forward of it. Higher on that line (the first third, y -0.03 to -0.05) the model's pancreas
+  // still hangs over the drawn artery, and a node there was 3 to 6 mm inside it; from 0.38 of the way down the cells beside the artery are free. The internal iliac nodes are strung on the
+  // drawn iliac VEIN, which in this model runs back across the midline to the vena cava, 4 mm forward of it, next to the sacrum. Offsets and fractions are DRAWING CHOICES.
+  g.common_iliac_nodes = both((s) => strand(`iliac_${sfx(s)}`, [0.38, 0.46, 0.54], lat(s, 0.004, 0, 0.008)));
   g.external_iliac_nodes = both((s) => strand(`iliac_${sfx(s)}`, [0.58, 0.72, 0.86], lat(s, 0.0075, 0, 0.0)));
-  g.internal_iliac_nodes = both((s) => [nodeAt(lat(s, 0.016, -0.083, -0.036), [0, 1, 0]), nodeAt(lat(s, 0.0205, -0.1, -0.035), [0, 1, 0], 0.9)]);
+  g.internal_iliac_nodes = both((s) => strand(`iliac_vein_${sfx(s)}`, [0.35, 0.5], lat(s, 0.0, 0, 0.004), 0.9));
 
   /* --- the groin. The superficial inguinal nodes lie in the fat below the inguinal ligament (a horizontal chain along it and a vertical chain along the great saphenous vein); the deep
      inguinal nodes lie medial to the femoral vein in the femoral canal. --- */
-  g.superficial_inguinal_nodes = both((s) => [nodeAt(lat(s, 0.04, -0.138, 0.024), [1, 0, 0]), nodeAt(lat(s, 0.056, -0.143, 0.0225), [1, 0, 0]), nodeAt(lat(s, 0.046, -0.162, 0.0245), [0, 1, 0])]);
-  g.deep_inguinal_nodes = both((s) => strand(`femoral_${sfx(s)}`, [0.06, 0.16], lat(s, 0.001, 0, 0.003), 0.9));
+  const fem = (s: -1 | 1, t: number, off: V3, dir: V3): NodeSpec => nodeAt(unwarpPoint(add(vesselAt(`femoral_${sfx(s)}`, t).p, off)), dir);
+  g.superficial_inguinal_nodes = both((s) => [fem(s, 0.06, lat(s, 0.014, 0.004, 0.022), [1, 0, 0]), fem(s, 0.1, lat(s, 0.018, 0, 0.022), [1, 0, 0]), fem(s, 0.2, lat(s, 0.012, 0, 0.024), [0, 1, 0])]);
+  g.deep_inguinal_nodes = both((s) => strand(`femoral_${sfx(s)}`, [0.0, 0.07], lat(s, 0.001, 0, 0.003), 0.9));
   return g;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildCentrelines } from '../../src/render/vascular/centrelines';
-import { CISTERNA_SIZE, cisternaCentre, columnFront, lymphFlowPaths, nodeGroups, thoracicDuctPath, rightDuctPath, venousAngle } from '../../src/render/anatomy/shells/lymphatics';
+import { CISTERNA_SIZE, cisternaCentre, columnFront, lymphFlowPaths, nodeGroups, thoracicDuctPath, rightDuctPath, unwarpPoint, venousAngle } from '../../src/render/anatomy/shells/lymphatics';
 import { COLUMN_LEVELS } from '../../src/render/anatomy/shells/vertebral_column';
 import { warpPoint } from '../../src/render/anatomy/layout';
 import { ANATOMY } from '../../src/data/anatomy';
@@ -95,5 +95,37 @@ describe('the droplets run the right way', () => {
     const top = warpPoint([c[0], c[1] + CISTERNA_SIZE.halfLength, c[2]]);
     expect(Math.hypot(duct.points[0][0] - top[0], duct.points[0][1] - top[1], duct.points[0][2] - top[2])).toBeLessThan(1e-9);
     for (const p of paths.filter((q) => q.kind === 'collector')) expect(p.points[p.points.length - 1][1]).toBeGreaterThan(p.points[0][1]);
+  });
+});
+
+describe('the nodes that follow a vessel appear beside the vessel as DRAWN', () => {
+  // The vessel overlay is drawn in the scene frame WITHOUT the exploded stack's warp and this organ is warped, so a node strung on a centreline used to stand 25 to 45 mm below it.
+  it('the warp and its inverse round-trip over the whole body, outside the fold in the diaphragm band', () => {
+    for (let y = -0.4; y <= 0.5; y += 0.0137) {
+      if (y > 0.105 && y < 0.14) continue;
+      const w = warpPoint([0.01, y, -0.02]);
+      const back = unwarpPoint([w[0], w[1], w[2]]);
+      expect(Math.abs(back[1] - y)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('every abdominal, pelvic and groin group that follows a vessel is within 20 mm of that vessel on screen', () => {
+    // The offsets are the free cells beside each drawn vessel (7 to 18 mm); before the fix the same groups were 25 to 45 mm out, as the distance below includes the 25 mm warp.
+    const follows: Record<string, string[]> = {
+      inferior_mesenteric_nodes: ['ima'],
+      common_iliac_nodes: ['iliac_l', 'iliac_r'],
+      external_iliac_nodes: ['iliac_l', 'iliac_r'],
+      internal_iliac_nodes: ['iliac_vein_l', 'iliac_vein_r'],
+      deep_inguinal_nodes: ['femoral_l', 'femoral_r'],
+      left_lateral_aortic_nodes: ['aorta_abdominal'],
+      right_lateral_aortic_nodes: ['aorta_abdominal', 'ivc'],
+    };
+    const groups = nodeGroups();
+    for (const [id, vessels] of Object.entries(follows)) {
+      for (const n of groups[id]) {
+        const scene = warpPoint(n.c);
+        expect(Math.min(...vessels.map((v) => distanceToLine(v, scene))), id).toBeLessThan(0.02);
+      }
+    }
   });
 });

@@ -169,10 +169,10 @@ export const MUSCLE_ACTIVITY_COLOUR_MIX = 0.55;
  *     muscle-pump exertion), so, like muscle, they follow the Activity ramp more than bone.
  */
 /** The straw-green lymph transmits light as (sRGB hex). A display choice. */
-export const LYMPH_TINT = 0x9fae6a;
+export const LYMPH_TINT = 0x6fa81e;
 
 /** Multiplier on a lymph shell's absorption density. A display choice; see the comment above. */
-export const LYMPH_DENSITY = 0.62;
+export const LYMPH_DENSITY = 1.9;
 
 /** How far a lymph structure's activity-mode colour may leave its tint. A display choice. */
 export const LYMPH_ACTIVITY_COLOUR_MIX = 0.6;
